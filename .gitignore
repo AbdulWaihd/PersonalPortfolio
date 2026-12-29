@@ -1,0 +1,38 @@
+# Secrets & Environment Files (NEVER commit real credentials)
+.env
+.env.*
+!.env.example
+*.pfx
+*.key
+*.pem
+appsettings.Development.json
+appsettings.Local.json
+
+# Node / Frontend Build & Dependencies
+node_modules/
+frontend/dist/
+frontend/.vite/
+*.tsbuildinfo
+npm-debug.log*
+yarn-error.log*
+
+# .NET / C# Build Artifacts
+bin/
+obj/
+*.user
+*.suo
+*.cache
+TestResults/
+coverage/
+
+# macOS & IDE Noise
+.DS_Store
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Local Database Data / Temp
+pgdata/
+*.log
+tmp/
