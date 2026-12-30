@@ -66,10 +66,10 @@ Special Focus Modules: **C (Architecture)**, **D (SOLID)**, **F (System Design)*
 - `[ ]` REST APIs, Status codes, Global exception handling, Logging, CORS, OpenAPI
 
 ## Module K — SQL & Database Engineering
-- `[ ]` Relational model, Tables/types, PK/FK/Candidate/Composite keys, Constraints
-- `[ ]` 1:1, 1:N, M:N, ER diagrams, Normalisation (1NF, 2NF, 3NF)
-- `[ ]` Raw SQL (`SELECT`, `INSERT`, `UPDATE`, `DELETE`, `WHERE`, `GROUP BY`, `HAVING`, `ORDER BY`, `JOIN`, Subqueries, Aggregates)
-- `[ ]` Indexes, Execution plans, Transactions, ACID, Migrations, ORM vs. raw SQL, Connection pooling
+- `[B]` Relational model, Tables/types, PK/FK/Candidate/Composite keys, Constraints *(6/6 constraint tests passed live on `portfolio-db`)*
+- `[B]` 1:1, 1:N, M:N, ER diagrams, Normalisation (1NF, 2NF, 3NF)
+- `[B]` Raw SQL (`SELECT`, `INSERT`, `UPDATE`, `DELETE`, `WHERE`, `GROUP BY`, `HAVING`, `ORDER BY`, `JOIN`, Subqueries, Aggregates) *(`sql/01_schema.sql`, `02_seed.sql`, `03_queries.sql` verified)*
+- `[~]` Indexes, Execution plans, Transactions, ACID, Migrations, ORM vs. raw SQL, Connection pooling *(`EXPLAIN ANALYZE` verified `idx_project_technologies_tech_id`; EF Core migrations & pooling next)*
 
 ## Module L — Professional Workflow, Automation & DevOps *(SPECIAL FOCUS)*
 - `[ ]` Git fundamentals, Repo structure, Branching, Commits, PRs, Reviews, Merge conflicts
