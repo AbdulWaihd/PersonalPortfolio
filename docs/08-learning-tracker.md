@@ -61,15 +61,15 @@ Special Focus Modules: **C (Architecture)**, **D (SOLID)**, **F (System Design)*
 ## Module J — C# & .NET Backend
 - `[ ]` .NET, Compilation, CLR, Value vs. reference types, OOP, Interfaces, Access modifiers
 - `[ ]` Generics, Collections, LINQ, Delegates, `async`/`await`, Tasks, Exceptions
-- `[ ]` ASP.NET Core startup, Request pipeline, Middleware, Controllers/Routing, Model binding
-- `[ ]` DTOs, Validation, DI & lifetimes, Config, Env vars, EF Core & migrations
-- `[ ]` REST APIs, Status codes, Global exception handling, Logging, CORS, OpenAPI
+- `[B]` ASP.NET Core startup, Request pipeline, Middleware, Controllers/Routing, Model binding *(Minimal API route groups, ordered exception/status-code/CORS middleware)*
+- `[B]` DTOs, Validation, DI & lifetimes, Config, Env vars, EF Core & migrations *(Immutable record DTOs, Scoped `DbContext` + query services, `.env` loader, snake_case EF Core mappings)*
+- `[B]` REST APIs, Status codes, Global exception handling, Logging, CORS, OpenAPI *(`ProblemDetails` + `traceId`, JSON console logging, health checks, OpenAPI 3.1.1 Dev-only)*
 
 ## Module K — SQL & Database Engineering
 - `[B]` Relational model, Tables/types, PK/FK/Candidate/Composite keys, Constraints *(6/6 constraint tests passed live on `portfolio-db`)*
 - `[B]` 1:1, 1:N, M:N, ER diagrams, Normalisation (1NF, 2NF, 3NF)
 - `[B]` Raw SQL (`SELECT`, `INSERT`, `UPDATE`, `DELETE`, `WHERE`, `GROUP BY`, `HAVING`, `ORDER BY`, `JOIN`, Subqueries, Aggregates) *(`sql/01_schema.sql`, `02_seed.sql`, `03_queries.sql` verified)*
-- `[~]` Indexes, Execution plans, Transactions, ACID, Migrations, ORM vs. raw SQL, Connection pooling *(`EXPLAIN ANALYZE` verified `idx_project_technologies_tech_id`; EF Core migrations & pooling next)*
+- `[B]` Indexes, Execution plans, Transactions, ACID, Migrations, ORM vs. raw SQL, Connection pooling *(`EXPLAIN ANALYZE` verified `idx_project_technologies_tech_id`; EF Core read SQL inspected for zero N+1)*
 
 ## Module L — Professional Workflow, Automation & DevOps *(SPECIAL FOCUS)*
 - `[ ]` Git fundamentals, Repo structure, Branching, Commits, PRs, Reviews, Merge conflicts
