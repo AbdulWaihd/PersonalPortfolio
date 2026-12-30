@@ -1,7 +1,9 @@
 # 04 — Database Design
 
-**Status:** Schema Locked (Phase 2) — Raw SQL & EF Core Implementation in Phase 6  
+**Status:** Feature 01 Implemented & Verified on PostgreSQL 16.16 (`portfolio-db`)  
 **Engine:** PostgreSQL 16+ (local Docker + Neon free tier in prod)
+**Implemented SQL:** `sql/01_schema.sql`, `sql/02_seed.sql`, `sql/03_queries.sql`  
+**Honesty Adjustment:** `experience.start_date` and `education.start_date` are `DATE NULL` (plus `UNIQUE` on `experience.company`, `education.institution`, and `(title, issuer)` on `certifications`) so unsupplied dates are never fabricated and seeds remain strictly idempotent.
 
 ## 1. Entity-Relationship Diagram
 ```mermaid
