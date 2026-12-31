@@ -1,11 +1,11 @@
-# Contact Module (Reserved Boundary — Feature 03)
+# Contact Module (Feature 03)
 
-This folder establishes the modular monolith boundary defined in `docs/03-architecture.md` (`ADR-001`).
+Implements the public contact inquiry write boundary defined in `docs/03-architecture.md` (`ADR-001`) and `docs/05-api-contract.md`:
 
-Feature 03 will implement inside this module:
-- `Domain/` — `ContactInquiry` entity (`contact_inquiries`)
-- `Infrastructure/` — EF Core mapping
-- `Application/` — Validation, `contact_form_enabled` server guard, `INotificationSender` port + log stub adapter
-- `Endpoints/` — `POST /api/v1/contact` with rate limiting (`429`)
+- `Domain/ContactInquiry.cs` — Entity mapped to `contact_inquiries` with bounds matching DB `CHECK` constraints
+- `Infrastructure/ContactInquiryConfiguration.cs` — EF Core mapping and composite index alignment
+- `Infrastructure/LogNotificationSender.cs` — Stateless PII-free structured log stub adapter (`Singleton`)
+- `Application/` — `ContactService` (server-side `contact_form_enabled` guard via `ISettingsQueries`, validation, persistence, post-commit alert dispatch) and `INotificationSender` port
+- `Endpoints/ContactEndpoints.cs` — `POST /api/v1/contact` (`201` / `400` / `403` / `429` / `503`, sliding-window rate limit 5 req / 10 min / IP)
 
-No endpoints or entities are implemented here in Feature 02.
+Feature 07 (Microservices Lab) will swap `LogNotificationSender` for an outbox/HTTP adapter targeting `Notification.Service` without changing `ContactService`.

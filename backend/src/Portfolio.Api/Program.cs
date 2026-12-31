@@ -5,6 +5,9 @@ using Portfolio.Api.Common.Errors;
 using Portfolio.Api.Common.Health;
 using Portfolio.Api.Common.Http;
 using Portfolio.Api.Common.Persistence;
+using Portfolio.Api.Modules.Contact.Application;
+using Portfolio.Api.Modules.Contact.Endpoints;
+using Portfolio.Api.Modules.Contact.Infrastructure;
 using Portfolio.Api.Modules.Portfolio.Application;
 using Portfolio.Api.Modules.Portfolio.Endpoints;
 using Portfolio.Api.Modules.Settings.Application;
@@ -34,9 +37,12 @@ var connectionString = ConnectionStringResolver.Resolve(builder.Configuration);
 builder.Services.AddDbContext<PortfolioDbContext>(options =>
     options.UseNpgsql(connectionString));
 
-// Module query services (Scoped to match DbContext lifetime and prevent captive dependencies).
+// Module services (Scoped matches DbContext lifetime; stateless log adapter is Singleton).
 builder.Services.AddScoped<IPortfolioQueries, PortfolioQueryService>();
+builder.Services.AddScoped<IPortfolioCommands, PortfolioCommandService>();
 builder.Services.AddScoped<ISettingsQueries, SettingsQueryService>();
+builder.Services.AddScoped<IContactService, ContactService>();
+builder.Services.AddSingleton<INotificationSender, LogNotificationSender>();
 
 // Health checks (liveness has no DB check; readiness queries PostgreSQL via SELECT 1).
 builder.Services.AddHealthChecks()
@@ -46,6 +52,9 @@ builder.Services.AddHealthChecks()
 
 // Explicit CORS policy (empty deny-by-default outside Development — ADR-002).
 builder.Services.AddPortfolioCors(builder.Configuration, builder.Environment);
+
+// Sliding-window rate limiting policies (returns 429 ProblemDetails with Retry-After).
+builder.Services.AddPortfolioRateLimiting();
 
 // OpenAPI document generation (exposed only in Development).
 builder.Services.AddOpenApi();
@@ -59,18 +68,22 @@ app.UseExceptionHandler();
 // 2. Convert bare error status codes (e.g. unmatched 404, 405) into ProblemDetails JSON.
 app.UseStatusCodePages();
 
-// 3. CORS before endpoints so preflight OPTIONS and error responses carry CORS headers.
+// 3. CORS before rate limiting & endpoints so preflight OPTIONS, 429, and errors carry CORS headers.
 app.UseCors(CorsExtensions.PolicyName);
 
-// 4. OpenAPI JSON spec in Development only (/openapi/v1.json).
+// 4. Rate limiting before endpoints so abusive requests are rejected without hitting handlers or DB.
+app.UseRateLimiter();
+
+// 5. OpenAPI JSON spec in Development only (/openapi/v1.json).
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 }
 
-// 5. Endpoint routing.
+// 6. Endpoint routing.
 app.MapHealthEndpoints();
 app.MapSettingsEndpoints();
 app.MapPortfolioEndpoints();
+app.MapContactEndpoints();
 
 app.Run();

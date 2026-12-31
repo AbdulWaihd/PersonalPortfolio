@@ -19,23 +19,23 @@ Special Focus Modules: **C (Architecture)**, **D (SOLID)**, **F (System Design)*
 - `[~]` Architecture fundamentals, HLD, LLD
 - `[~]` Layered, Clean, MVC, Client-Server, Monolith, Modular Monolith, Microservices
 - `[~]` Service boundaries, Separation of concerns, Coupling & cohesion
-- `[ ]` Abstraction, Encapsulation, Dependency management, DIP, IoC, DI
+- `[B]` Abstraction, Encapsulation, Dependency management, DIP, IoC, DI *(`INotificationSender` port + `LogNotificationSender` adapter registered in DI; `Contact` uses `ISettingsQueries` boundary)*
 - `[~]` Domain modelling, Architectural Decision Records (ADRs)
 
 ## Module D — SOLID Principles & Clean Code *(SPECIAL FOCUS)*
-- `[ ]` SRP, OCP, LSP, ISP, DIP (violations, refactors, over-engineering limits)
+- `[B]` SRP, OCP, LSP, ISP, DIP (violations, refactors, over-engineering limits) *(`ContactService` vs `INotificationSender`, `IPortfolioCommands` split from `IPortfolioQueries`)*
 - `[ ]` DRY, KISS, YAGNI (`YAGNI` introduced in Phase 1), Composition over inheritance
 - `[ ]` Clean code, Naming conventions, Refactoring, Maintainability
 
 ## Module E — Design Patterns
-- `[ ]` Factory, Strategy, Repository, Observer, Adapter, Singleton, Dependency Injection
+- `[B]` Factory, Strategy, Repository, Observer, Adapter, Singleton, Dependency Injection *(Adapter + Strategy via `LogNotificationSender : INotificationSender`; DI lifetimes: `Singleton` stateless log adapter vs `Scoped` services/`DbContext`)*
 
 ## Module F — System Design *(SPECIAL FOCUS)*
 - `[~]` Requirements & capacity estimation (100 / 10k / 1M visitors/day)
 - `[~]` Request-response lifecycle, HTTP/HTTPS, DNS, Client-server, REST, Statelessness
 - `[~]` DB selection, Indexing, Caching, CDN, Reverse proxy, Load balancing
 - `[~]` Vertical vs. horizontal scaling, Availability, Reliability, Fault tolerance, Latency, Throughput
-- `[~]` Rate limiting, Logging, Monitoring, Observability, Security fundamentals, API versioning
+- `[B]` Rate limiting, Logging, Monitoring, Observability, Security fundamentals, API versioning *(IP sliding-window `UseRateLimiter`, `429 ProblemDetails` + `Retry-After`, PII-free structured logs, server-side `contact_form_enabled` guard; `ForwardedHeaders` noted for proxy prod)*
 - `[~]` Async processing, Message queues, Event-driven architecture & Automation hooks
 
 ## Module G — Microservices *(SPECIAL FOCUS)*

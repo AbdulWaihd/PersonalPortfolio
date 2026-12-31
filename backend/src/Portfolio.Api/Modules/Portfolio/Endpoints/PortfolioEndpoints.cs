@@ -1,4 +1,6 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Portfolio.Api.Common.Http;
 using Portfolio.Api.Modules.Portfolio.Application;
 
 namespace Portfolio.Api.Modules.Portfolio.Endpoints;
@@ -34,6 +36,16 @@ public static class PortfolioEndpoints
             .WithName("GetProfile")
             .WithSummary("Get experience, education, and certifications snapshot.")
             .Produces<ProfileDto>(StatusCodes.Status200OK);
+
+        group.MapPost("/resume/download", RecordResumeDownloadAsync)
+            .RequireRateLimiting(RateLimitingExtensions.ResumeDownloadPolicy)
+            .Accepts<RecordResumeDownloadRequest>(isOptional: true, "application/json")
+            .WithName("RecordResumeDownload")
+            .WithSummary("Record a resume download event (non-blocking tracking).")
+            .Produces<ResumeDownloadCreatedDto>(StatusCodes.Status201Created)
+            .ProducesValidationProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status415UnsupportedMediaType)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
 
         return endpoints;
     }
@@ -105,5 +117,52 @@ public static class PortfolioEndpoints
     {
         var profile = await queries.GetProfileAsync(cancellationToken);
         return TypedResults.Ok(profile);
+    }
+
+    private static async Task<Results<Created<ResumeDownloadCreatedDto>, ValidationProblem, ProblemHttpResult>> RecordResumeDownloadAsync(
+        HttpContext httpContext,
+        IPortfolioCommands commands,
+        CancellationToken cancellationToken)
+    {
+        RecordResumeDownloadRequest request;
+
+        // Allow empty POST (e.g., navigator.sendBeacon or bodyless fetch) as well as optional JSON payloads.
+        if (httpContext.Request.ContentLength is 0
+            || (httpContext.Request.ContentLength is null && !httpContext.Request.HasJsonContentType()))
+        {
+            request = new RecordResumeDownloadRequest();
+        }
+        else if (!httpContext.Request.HasJsonContentType())
+        {
+            return TypedResults.Problem(
+                statusCode: StatusCodes.Status415UnsupportedMediaType,
+                title: "Unsupported media type",
+                detail: "Content-Type must be application/json when a request body is provided.",
+                type: "https://tools.ietf.org/html/rfc9110#section-15.5.16");
+        }
+        else
+        {
+            try
+            {
+                request = await httpContext.Request.ReadFromJsonAsync<RecordResumeDownloadRequest>(cancellationToken)
+                    ?? new RecordResumeDownloadRequest();
+            }
+            catch (JsonException)
+            {
+                return TypedResults.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["body"] = ["Request body must be valid JSON."]
+                });
+            }
+        }
+
+        var outcome = await commands.RecordResumeDownloadAsync(request, cancellationToken);
+
+        return outcome switch
+        {
+            ResumeDownloadOutcome.Created created => TypedResults.Created((string?)null, created.Download),
+            ResumeDownloadOutcome.ValidationFailed invalid => TypedResults.ValidationProblem(invalid.Errors),
+            _ => throw new InvalidOperationException($"Unhandled resume download outcome: {outcome.GetType().Name}.")
+        };
     }
 }
