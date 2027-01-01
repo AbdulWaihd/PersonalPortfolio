@@ -11,9 +11,9 @@ Special Focus Modules: **C (Architecture)**, **D (SOLID)**, **F (System Design)*
 
 ## Module B — UI/UX & Design Thinking
 - `[ ]` Design thinking, User research, Information architecture, User journeys
-- `[ ]` Visual hierarchy, Wireframing, Prototyping, Design systems
-- `[ ]` Colour theory, Typography, Spacing/Grid systems, Responsive & Mobile-first design
-- `[ ]` Accessibility, Interaction/Motion design, Micro-interactions, Loading/Empty/Error states
+- `[B]` Visual hierarchy, Wireframing, Prototyping, Design systems *(Direction D v3 light studio design tokens, CSS vars, Space Grotesk / Inter / IBM Plex Mono)*
+- `[B]` Colour theory, Typography, Spacing/Grid systems, Responsive & Mobile-first design *(12-col split desktop vs inline mobile 3D stage)*
+- `[B]` Accessibility, Interaction/Motion design, Micro-interactions, Loading/Empty/Error states *(skeletons, empty reset, offline fallback, `Motion: On/Off`, keyboard `⌘K` & `1–5`)*
 
 ## Module C — Software Architecture *(SPECIAL FOCUS)*
 - `[~]` Architecture fundamentals, HLD, LLD
@@ -45,18 +45,18 @@ Special Focus Modules: **C (Architecture)**, **D (SOLID)**, **F (System Design)*
 - `[ ]` Distributed logging, Failure isolation, 2-service practical lab (`Portfolio API` + `Contact Service`)
 
 ## Module H — Frontend Engineering
-- `[ ]` JS execution, TS type system (inference, interfaces/types, generics, unions, narrowing)
-- `[ ]` Components, JSX, Props, State, Rendering, Virtual DOM, Reconciliation, Lifecycle
-- `[ ]` Hooks (`useState`, `useEffect`, `useRef`, `useMemo`, `useCallback`, custom hooks)
-- `[ ]` Forms/controlled components, Async JS/Promises, API integration, Error boundaries
-- `[ ]` Composition, State management, Code splitting, Lazy loading, Performance
+- `[B]` JS execution, TS type system (inference, interfaces/types, generics, unions, narrowing) *(strict TS DTOs, discriminated route union, typed `ApiError`)*
+- `[B]` Components, JSX, Props, State, Rendering, Virtual DOM, Reconciliation, Lifecycle *(single persistent `WahidStage` kept mounted across route transitions)*
+- `[B]` Hooks (`useState`, `useEffect`, `useRef`, `useMemo`, `useCallback`, custom hooks) *(`usePortfolioBootstrap`, `AbortController` cleanup, `ResizeObserver`)*
+- `[B]` Forms/controlled components, Async JS/Promises, API integration, Error boundaries *(`ContactSection` handling `201`/`400`/`403`/`429`/`503`, `SceneErrorBoundary`)*
+- `[B]` Composition, State management, Code splitting, Lazy loading, Performance *(manual Vite `three` chunk, `dist/index.html` `0.74 kB`, separate cacheable `intro.mp3`)*
 
 ## Module I — 3D Web Development
-- `[ ]` Browser graphics, WebGL, Three.js, React Three Fiber, Drei
-- `[ ]` Scene, Camera, Renderer, Mesh, Geometry, Material, Textures, Lighting, Shadows
-- `[ ]` Coordinates, Vectors, Rotation, Animation loops, Frame rate, Delta time
-- `[ ]` Raycasting, Mouse/scroll interaction, GLTF/GLB, Optimisation, GPU/Mobile perf
-- `[ ]` Reduced motion & non-WebGL fallbacks
+- `[B]` Browser graphics, WebGL, Three.js, React Three Fiber, Drei *(raw Three.js `0.180` WebGL2 + custom normal-lookup matcap shader integrated cleanly via React wrapper)*
+- `[B]` Scene, Camera, Renderer, Mesh, Geometry, Material, Textures, Lighting, Shadows *(per-instance `SceneAssetRegistry` disposal for React StrictMode safety)*
+- `[B]` Coordinates, Vectors, Rotation, Animation loops, Frame rate, Delta time *(clamped `dt`, 4-chapter pose interpolation, lip-sync audio clock)*
+- `[B]` Raycasting, Mouse/scroll interaction, GLTF/GLB, Optimisation, GPU/Mobile perf *(pointer raycast on 5 targets, drag-orbit, DPR cap, narrow-viewport scroll pause)*
+- `[B]` Reduced motion & non-WebGL fallbacks *(`prefers-reduced-motion`, software z-buffer rasterizer fallback, `webglcontextlost` recovery, `SceneErrorBoundary`)*
 
 ## Module J — C# & .NET Backend
 - `[ ]` .NET, Compilation, CLR, Value vs. reference types, OOP, Interfaces, Access modifiers
