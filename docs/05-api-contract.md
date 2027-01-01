@@ -19,12 +19,16 @@
 ## 2. Authentication Endpoints
 | Method | Route | Purpose | Success | Notes |
 | :--- | :--- | :--- | :---: | :--- |
-| `POST` | `/api/v1/auth/login` | Verify owner email + password, issue `HttpOnly; Secure; SameSite=Lax` cookie | `200` / `401` / `429` | Rate limit 5 attempts/min/IP |
-| `POST` | `/api/v1/auth/logout` | Clear auth cookie | `204` | Requires CSRF token |
+| `GET` | `/api/v1/auth/csrf` | Return `{ "token": "…" }` and set the antiforgery cookie if needed | `200` | Available before and after sign-in |
+| `POST` | `/api/v1/auth/login` | Accept `{ email, password }` and issue the owner session cookie | `200` / `400` / `401` / `429` | Requires CSRF token. Limit 5 attempts/min/IP with `Retry-After` |
+| `POST` | `/api/v1/auth/logout` | Clear auth cookie | `204` / `400` / `401` | Requires owner session and CSRF token |
 | `GET` | `/api/v1/auth/me` | Return current owner session info | `200` / `401` | Used by `/admin` guard |
 
-## 3. Protected Owner Endpoints (`[Authorize]` + CSRF Token Required)
-All return `401 Unauthorized` when unauthenticated (never rely on UI-only hiding).
+Sign-in and `/me` return `{ "email": "…" }`. The owner cookie is host-only with `HttpOnly`, `Secure`, `SameSite=Lax` and an eight-hour ticket lifetime. Fetch `/auth/csrf` on the same origin and send its token as `X-CSRF-TOKEN` on login, logout and settings writes. Fetch a new token after signing in. Missing or invalid tokens return `400 ProblemDetails`. Auth and owner responses use `Cache-Control: no-store`. [ASP.NET Core antiforgery](https://learn.microsoft.com/en-us/aspnet/core/security/anti-request-forgery?view=aspnetcore-10.0)
+
+## 3. Protected Owner Endpoints
+
+All return `401 Unauthorized` when unauthenticated. Owner mutations also require the CSRF token header.
 
 | Method | Route | Purpose |
 | :--- | :--- | :--- |
@@ -35,8 +39,11 @@ All return `401 Unauthorized` when unauthenticated (never rely on UI-only hiding
 | `DELETE` | `/api/v1/admin/projects/{id}` | Delete project |
 | `GET` | `/api/v1/admin/inquiries` | List inquiries (`?status=`) |
 | `PATCH` | `/api/v1/admin/inquiries/{id}` | Update status (`new` → `read` → `replied` → `archived`) |
+| `GET` | `/api/v1/admin/settings` | Read the current settings from PostgreSQL |
 | `PATCH` | `/api/v1/admin/settings` | Update `contactFormEnabled`, `maintenanceMode`, `openToWork`, `announcementText` |
 | `POST` / `DELETE` | `/api/v1/admin/technologies` | Manage technology taxonomy |
+
+The settings `GET` and `PATCH` return the same fields as the public settings response. A `PATCH` can include any subset of the settings. `announcementText` accepts plain text up to 500 characters after trimming. Send `null` or blank text to clear the announcement. The contact endpoint reads the current setting directly from PostgreSQL. The public settings endpoint retains its 60-second cache lifetime.
 
 ## 4. Standard Error Shape (`ProblemDetails`)
 ```json
