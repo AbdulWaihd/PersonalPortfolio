@@ -2,7 +2,7 @@
 
 - **Last Updated:** 2027-01-02
 - **Current Phase:** Feature-Based Implementation (Accelerated Strategy — 1 Feature / Chat)
-- **Current Branch:** `feature-08` (branched from `Development` at `d38da29`, the merge of PR #8)
+- **Current Branch:** `feature-10` from `Development` at `1097e77` (PR #12)
 - **Git Identity:** Local-only `Sheikh Abdul Wahid <sheikhwahid2002@gmail.com>` (company `codestrix.in` untouched; `origin` remote configured)
 - **Git Workflow Preference:** After each completed & verified feature, stage, commit (verifying no secrets/.env), and push the active feature branch to `origin` automatically.
 
@@ -50,6 +50,11 @@
   - Added two .NET 10 xUnit projects to `backend/Portfolio.sln` and four React test files under `frontend/tests/`. The [local runbook](#running-the-tests) covers independent suites, watch mode and coverage. The [verification record](#feature-08-verification) includes timings, isolation checks and remaining risks.
   - Kept the ADR-001 service boundaries, API routes, database schema, cookie policies, rate limits and Three.js implementation intact. The API loads the local `.env` only when launched as the entry application. Embedded hosts supply their own configuration. The receiver exposes its entry point to the test host. Announcement normalization and outbox completion are now small internal methods so tests can exercise the same code paths with explicit inputs and timestamps.
 
+- **Feature 09 — CI, performance, accessibility and security**
+  - [GitHub Actions](.github/workflows/ci.yml) tests both applications, publishes coverage summaries and verifies container readiness on pushes and pull requests. See the [DevOps runbook](docs/11-deployment.md).
+  - Deferred the persistent Three.js stage until near the viewport, limited pixel density and suspended hidden and idle reduced-motion rendering. Added a keyboard skip link, focus management, native dialogs, palette selection semantics, mobile navigation fixes and stronger text contrast.
+  - Added browser response policies, external link validation, production HSTS, a 64 KiB API request limit and production error redaction. Preserved the local HTTP workflow, owner authentication and CSRF.
+
 ## Running the tests
 
 Run these commands from the repository root with the .NET SDK selected by `global.json` and Node 22 (verified with 22.23.2). Only the integration project, the full backend suite and backend coverage need Docker running. Testcontainers pulls PostgreSQL 16 Alpine and its cleanup helper on first use. No running application, Compose stack, local credentials or preexisting database is needed. Missing Docker causes a test failure.
@@ -69,7 +74,7 @@ Run these commands from the repository root with the .NET SDK selected by `globa
 
 For a focused rerun, append `--filter FullyQualifiedName~OutboxTests` to the integration command or run `npm --prefix frontend test -- ContactSection`. The coverage script restores the pinned ReportGenerator tool and merges only the current run's two Coverlet reports. Open `backend/coverage/index.html` and `frontend/coverage/index.html` locally. The merged `Cobertura.xml`, frontend `coverage-summary.json` and `lcov.info` are machine-readable. Build outputs, reports, test results, SQLite files and environment files stay out of Git.
 
-For Feature 09, use the one-shot commands on a Docker-capable runner. Restore dependencies, build, run tests and publish reports as job artifacts. A nonzero exit should stop promotion. Watch mode is for local editing. The GitHub Actions workflow and deployment remain separate work.
+Run `npm --prefix frontend run lint` for ESLint. Use the one-shot commands on a Docker-capable runner. Restore dependencies, build, run tests and publish reports as job artifacts. A nonzero exit should stop promotion. Watch mode is for local editing. The workflow runs checks only. Deployment belongs to Feature 10.
 
 ### How the tests work
 
@@ -252,6 +257,12 @@ Branch coverage was **82.1%** on the backend (340/414) and **42.85%** across the
 
 **Remaining gaps.** Browser routing through the real proxy, cross-browser cookie handling, WebGL rendering, audio and context loss still need browser verification. The in-memory hosts do not reproduce TLS termination, Kestrel transport limits, a machine crash or network partitions. The tests exercise lease recovery and lost replies explicitly. Local `.env` discovery, some CORS paths, password rehash upgrades and cancellation during a database claim remain uncovered. Logout verifies cookie deletion and subsequent denial for that client. The existing stateless session design has no server-side revocation list for a previously copied cookie.
 
+### Feature 09 verification
+
+- Release build passed with warnings treated as errors. Coverage runs passed 61 unit tests in 772 ms, 52 integrations in 18 s and 26 frontend tests in 3.08 s. Zero failed or skipped. Line coverage was 91.4% backend and 33.27% frontend including the scene. Clean npm install, ESLint, typecheck, Vite build, actionlint and isolated Compose startup passed. All three services were healthy and temporary volumes were removed.
+- Chrome DevTools Protocol on local preview showed Three.js starting with the app before the change and after the shell on the revised page. At 390 CSS pixels and device scale 3, the drawing buffer dropped from 718 × 686 to 539 × 515. The header now fits at 320 and 390 pixels. Automated axe checks reported no violations on the tested mobile and desktop home views and desktop palette. Chrome also verified direct project navigation without loading the stage, dialog focus return and WebGL context loss and recovery.
+- Local mobile Lighthouse 13.9.1 with headless Chrome and SwiftShader scored 86/96/96 before and 95/100/100 on the final run for performance, accessibility and best practices. Largest contentful paint improved from 3.5 to 2.3 s. Total blocking time changed from 250 to 170 ms, but an intermediate run measured 480 ms and scored 86 for performance. Layout shift rose from 0.039 to 0.078 and transfer from 345 to 351 KiB. These are lab samples. Check real devices, browser compatibility and layout stability again on the hosted site.
+
 ## Known Issues / Pending Owner Content TODOs
 - Unverified tech-tag assignments on `multi-llm-rag-nli-verification` (`FastAPI`), `ai-virtual-companion`, and `dr-crop` — confirm or edit via Admin later.
 - Missing real data left `NULL`/`TODO`: company name & dates for internship, degree dates, GitHub/live demo URLs, resume PDF, certifications, public links.
@@ -260,6 +271,9 @@ Branch coverage was **82.1%** on the backend (340/414) and **42.85%** across the
 - The lab stores receipts on one persistent local volume. Before adding a real provider or running receiver replicas on separate hosts, plan shared durable deduplication, provider idempotency and receipt retention beyond the replay window. Use TLS outside the private Compose lab.
 - Learning check-ins still open include explaining the Admin boundary and N+1 prevention. Practice the [Feature 07 walkthrough](backend/src/Portfolio.Api/Modules/Contact/README.md) by tracing one lost HTTP response.
 
+## Feature 10 in progress
+
+Prepared the Render blueprint, Pages API and health functions, authenticated client IP forwarding and [deployment checklist](docs/11-deployment.md#feature-10-provisioning-checklist). Release build passed with zero warnings and errors. All 61 unit, 53 integration and 27 frontend tests passed locally. Wrangler compiled both proxy routes. Frontend lint, typecheck and production build passed. Linked the existing Neon project and applied the schema and seed to its empty default database. Both direct and pooled TLS connections verified 11 tables, 5 projects, 21 technologies and 1 settings row. Render and Cloudflare deployment, live checks and the mock interview remain pending.
+
 ## Pending Features (Ordered)
-- **Feature 09 (NEXT)** — GitHub Actions CI + Performance/3D/a11y & Security Hardening
-- **Feature 10:** \$0 Free-Tier Production Deployment (Neon + Render + Cloudflare Pages `/api/*` proxy) + Final Mock Interview
+- **Feature 10 (IN PROGRESS)** — \$0 Free-Tier Production Deployment (Neon + Render + Cloudflare Pages `/api/*` proxy) + Final Mock Interview

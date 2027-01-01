@@ -1,3 +1,4 @@
+import { isWebLink } from '../lib/links';
 import {
   ArrowLeft,
   ArrowRight,
@@ -65,6 +66,7 @@ export function CaseStudyPage({ slug, allProjects, onBack, onOpenProject }: Case
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    document.getElementById('case-study')?.focus({ preventScroll: true });
     const controller = new AbortController();
     setLoading(true);
     setNotFound(false);
@@ -105,7 +107,7 @@ export function CaseStudyPage({ slug, allProjects, onBack, onOpenProject }: Case
     currentIdx >= 0 && currentIdx < allProjects.length - 1 ? allProjects[currentIdx + 1] : null;
 
   return (
-    <main className="mx-auto min-h-[100svh] w-[min(90%,900px)] pt-28 pb-24">
+    <main id="case-study" tabIndex={-1} className="mx-auto min-h-[100svh] w-[min(90%,900px)] pt-28 pb-24">
       <button type="button" onClick={onBack} className="btn-pill mb-8">
         <ArrowLeft className="h-4 w-4" />
         Back to Selected Work
@@ -168,7 +170,7 @@ export function CaseStudyPage({ slug, allProjects, onBack, onOpenProject }: Case
             </div>
 
             <div className="mt-7 flex flex-wrap items-center gap-3 border-t border-[var(--edge)] pt-5">
-              {project.githubUrl ? (
+              {isWebLink(project.githubUrl) ? (
                 <a
                   href={project.githubUrl}
                   target="_blank"
@@ -185,7 +187,7 @@ export function CaseStudyPage({ slug, allProjects, onBack, onOpenProject }: Case
                 </span>
               )}
 
-              {project.liveUrl ? (
+              {isWebLink(project.liveUrl) ? (
                 <a href={project.liveUrl} target="_blank" rel="noreferrer" className="btn-pill">
                   <ExternalLink className="h-4 w-4" />
                   Live Demo

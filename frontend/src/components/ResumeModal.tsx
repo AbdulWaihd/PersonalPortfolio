@@ -1,5 +1,6 @@
 import { Printer, X, FileCheck2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { Modal } from './Modal';
+import { useState } from 'react';
 import { trackResumeDownload } from '../lib/api';
 import { formatDateRange, isTodoText, stripTodoPrefix } from '../lib/fallbackData';
 import type { DataSource, ProfileDto, ProjectSummaryDto, TechnologyDto } from '../lib/types';
@@ -25,15 +26,6 @@ export function ResumeModal({
 }: ResumeModalProps) {
   const [downloadedOnce, setDownloadedOnce] = useState(false);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
-
   if (!open) return null;
 
   const handlePrint = () => {
@@ -44,14 +36,10 @@ export function ResumeModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#121022]/45 p-4 backdrop-blur-sm"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="resume-modal-title"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+    <Modal
+      className="fixed inset-0 flex items-center justify-center bg-[#121022]/45 p-4 backdrop-blur-sm"
+      labelledBy="resume-modal-title"
+      onClose={onClose}
     >
       <div
         id="resume-print-area"
@@ -147,7 +135,7 @@ export function ResumeModal({
         </div>
 
         <div className="no-print mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--edge)] pt-4">
-          <div className="flex items-center gap-2 font-mono text-xs text-[var(--mint)]">
+          <div className="flex items-center gap-2 font-mono text-xs text-[var(--mint-ink)]">
             {downloadedOnce && (
               <>
                 <FileCheck2 className="h-4 w-4" />
@@ -166,6 +154,6 @@ export function ResumeModal({
           </div>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

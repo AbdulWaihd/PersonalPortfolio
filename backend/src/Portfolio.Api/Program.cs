@@ -25,6 +25,11 @@ if (System.Reflection.Assembly.GetEntryAssembly() == typeof(Program).Assembly)
 }
 
 var builder = WebApplication.CreateBuilder(args);
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.AddServerHeader = false;
+    options.Limits.MaxRequestBodySize = ApiSecurity.MaxBodyBytes;
+});
 
 // Standard RFC 7807 ProblemDetails enriched with correlation traceId across all error responses.
 builder.Services.AddProblemDetails(options =>
@@ -96,7 +101,9 @@ app.Use(async (context, next) =>
     await next(context);
 });
 
-// 4. Rate limiting before endpoints so abusive requests are rejected without hitting handlers or DB.
+// 4. Apply response protections and reject oversized or excess requests before binding.
+app.UsePagesProxy();
+app.UseApiSecurity();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();

@@ -37,11 +37,11 @@ export function ChapterRail({
               onClick={() => onNavigateChapter(ch.id)}
               aria-label={`Jump to ${ch.label}`}
               aria-current={isActive ? 'location' : undefined}
-              className="group flex h-8 cursor-pointer items-center justify-end gap-2.5 font-mono text-[11px] uppercase tracking-wider text-[var(--purple)]"
+              className="group flex h-8 min-w-6 cursor-pointer items-center justify-end gap-2.5 font-mono text-[11px] uppercase tracking-wider text-[var(--purple)]"
             >
               <span
                 className={`hidden transition-opacity xl:inline ${
-                  isActive ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                  isActive ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100'
                 }`}
               >
                 0{idx + 1} {ch.id}
@@ -58,9 +58,9 @@ export function ChapterRail({
         })}
       </aside>
 
-      <div
+      <aside
+        aria-label="Reading progress and data source"
         className="no-print fixed bottom-4 left-4 z-20 hidden items-center gap-2.5 rounded-full border border-[var(--edge)] bg-white/92 px-3.5 py-2 font-mono text-[11.5px] text-[#52525b] shadow-sm backdrop-blur-md lg:inline-flex"
-        aria-live="polite"
       >
         <span
           className={`h-2 w-2 rounded-full ${
@@ -81,7 +81,7 @@ export function ChapterRail({
         <span className="border-l border-[var(--edge)] pl-2.5 text-[11px]">
           {maintenanceMode ? 'Maintenance' : dataSource === 'live' ? 'Live API' : 'Fallback'}
         </span>
-      </div>
+      </aside>
     </>
   );
 }

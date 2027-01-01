@@ -1,3 +1,4 @@
+import { isWebLink } from '../lib/links';
 import {
   Activity,
   Award,
@@ -94,6 +95,7 @@ export function SystemsSection({
 
   return (
     <section
+      tabIndex={-1}
       id="systems"
       className="min-h-[100svh] scroll-mt-20 py-20 lg:flex lg:items-center lg:py-28"
     >
@@ -122,7 +124,7 @@ export function SystemsSection({
                   <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#f0f0ff] text-[var(--purple)]">
                     <Icon className="h-4 w-4" />
                   </span>
-                  <span className="font-mono text-[10.5px] text-[var(--mint)]">{pillar.tag}</span>
+                  <span className="font-mono text-[10.5px] text-[var(--mint-ink)]">{pillar.tag}</span>
                 </div>
                 <h3 className="mt-3 text-[16px] font-semibold text-[var(--ink)]">{pillar.title}</h3>
                 <p className="mt-1.5 text-[13.5px] leading-relaxed text-[var(--muted)]">
@@ -137,7 +139,7 @@ export function SystemsSection({
         <div className="studio-card mt-4 p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <Activity className="h-4 w-4 text-[var(--mint)]" />
+              <Activity className="h-4 w-4 text-[var(--mint-ink)]" />
               <h3 className="text-sm font-semibold text-[var(--ink)]">Live Endpoint Health</h3>
             </div>
             <button
@@ -228,7 +230,7 @@ export function SystemsSection({
             </div>
 
             <div className="border-t border-[var(--edge)] pt-4">
-              <p className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-[var(--mint)]">
+              <p className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-[var(--mint-ink)]">
                 <GraduationCap className="h-3.5 w-3.5" /> Education
               </p>
               {profile.education.map((edu) => (
@@ -259,7 +261,7 @@ export function SystemsSection({
                       <span className="font-medium text-[var(--ink)]">
                         {cert.title} · {cert.issuer}
                       </span>
-                      {cert.credentialUrl && (
+                      {isWebLink(cert.credentialUrl) && (
                         <a
                           href={cert.credentialUrl}
                           target="_blank"
@@ -307,7 +309,7 @@ export function SystemsSection({
                     >
                       {tech.name}
                       {tech.projectCount > 0 && (
-                        <span className="ml-1.5 text-[var(--mint)]">{tech.projectCount}</span>
+                        <span className="ml-1.5 text-[var(--mint-ink)]">{tech.projectCount}</span>
                       )}
                     </span>
                   ))}

@@ -108,6 +108,7 @@ export function WorkSection({
 
   return (
     <section
+      tabIndex={-1}
       id="work"
       className="min-h-[100svh] scroll-mt-20 py-20 lg:flex lg:items-center lg:py-28"
     >
@@ -197,7 +198,7 @@ export function WorkSection({
                 onClick={() => setTechSlug('all')}
                 className={`cursor-pointer rounded-md border px-2.5 py-1 font-mono text-[11px] ${
                   techSlug === 'all'
-                    ? 'border-[var(--mint)] bg-[#e9f7f6] text-[var(--mint)]'
+                    ? 'border-[var(--mint)] bg-[#e9f7f6] text-[var(--mint-ink)]'
                     : 'border-[var(--edge)] bg-white/60 text-[#5d5c63] hover:border-[var(--mint)]'
                 }`}
               >
@@ -213,12 +214,12 @@ export function WorkSection({
                     onClick={() => setTechSlug(active ? 'all' : tech.slug)}
                     className={`cursor-pointer rounded-md border px-2.5 py-1 font-mono text-[11px] ${
                       active
-                        ? 'border-[var(--mint)] bg-[#e9f7f6] text-[var(--mint)]'
+                        ? 'border-[var(--mint)] bg-[#e9f7f6] text-[var(--mint-ink)]'
                         : 'border-[var(--edge)] bg-white/60 text-[#5d5c63] hover:border-[var(--mint)]'
                     }`}
                   >
                     {tech.name}
-                    <span className="ml-1 opacity-60">{tech.projectCount}</span>
+                    <span className="ml-1">{tech.projectCount}</span>
                   </button>
                 );
               })}
@@ -297,7 +298,7 @@ export function WorkSection({
                   </div>
 
                   {!project.githubUrl && !project.liveUrl && (
-                    <span className="font-mono text-[10.5px] text-[#7a7882]">Private / WIP</span>
+                    <span className="font-mono text-[10.5px] text-[var(--muted)]">Private / WIP</span>
                   )}
                 </div>
 

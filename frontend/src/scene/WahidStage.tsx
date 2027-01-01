@@ -1,10 +1,10 @@
+import { StaticFallbackCard } from './StaticFallbackCard';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { Volume2, VolumeX, RotateCcw, Plus, Minus, Box } from 'lucide-react';
+import { Volume2, VolumeX, RotateCcw, Plus, Minus } from 'lucide-react';
 import { INTRO_AUDIO_URL } from './greetingClip';
-import { SceneErrorBoundary } from './SceneErrorBoundary';
 import { WahidSceneController, type StageUiSnapshot } from './WahidSceneController';
 
-interface WahidStageProps {
+export interface WahidStageProps {
   phase: number;
   motionEnabled: boolean;
   paused: boolean;
@@ -22,27 +22,7 @@ const INITIAL_UI: StageUiSnapshot = {
   activeToast: null,
 };
 
-function StaticFallbackCard() {
-  return (
-    <div className="flex h-full w-full flex-col items-center justify-center rounded-3xl border border-[var(--edge)] bg-white/80 p-8 text-center shadow-sm backdrop-blur-md">
-      <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#f0f0ff] text-[var(--purple)]">
-        <Box className="h-8 w-8" />
-      </div>
-      <p className="font-mono text-xs uppercase tracking-wider text-[var(--purple)]">
-        3D Stage Fallback
-      </p>
-      <h3 className="mt-2 text-lg font-semibold text-[var(--ink)]">
-        Interactive content stays available
-      </h3>
-      <p className="mt-2 max-w-[28ch] text-sm text-[var(--muted)]">
-        WebGL is unavailable in this browser. All case studies, architecture notes, resume download,
-        and contact form work normally.
-      </p>
-    </div>
-  );
-}
-
-function WahidStageInner({
+export function WahidStage({
   phase,
   motionEnabled,
   paused,
@@ -104,9 +84,10 @@ function WahidStageInner({
         ref={canvasRef}
         tabIndex={docked || ui.rendererMode === 'fallback' ? -1 : 0}
         className={`wahid-canvas ${ui.rendererMode === 'fallback' ? 'invisible' : ''}`}
+        role="group"
         aria-label="Interactive 3D developer character. Drag or use arrow keys to rotate. Tap the character to hear Wahid. Click props to animate them. Keys 1 through 5 trigger character, code tile, database, coffee, and laptop."
       />
-      <audio ref={audioRef} preload="metadata" src={INTRO_AUDIO_URL} />
+      <audio ref={audioRef} preload="none" src={INTRO_AUDIO_URL} />
 
       {ui.rendererMode === 'fallback' && !docked && (
         <div className="pointer-events-auto absolute inset-0">
@@ -172,19 +153,5 @@ function WahidStageInner({
         </>
       )}
     </div>
-  );
-}
-
-export function WahidStage(props: WahidStageProps) {
-  return (
-    <SceneErrorBoundary
-      fallback={
-        <div className={props.docked ? 'hidden' : 'wahid-stage'}>
-          <StaticFallbackCard />
-        </div>
-      }
-    >
-      <WahidStageInner {...props} />
-    </SceneErrorBoundary>
   );
 }

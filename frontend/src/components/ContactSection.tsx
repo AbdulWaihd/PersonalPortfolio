@@ -34,7 +34,7 @@ function validateClient(nameRaw: string, emailRaw: string, messageRaw: string): 
   const name = nameRaw.trim();
   if (name.length < 2 || name.length > 120) {
     errors.name = 'Name must be between 2 and 120 characters.';
-  } else if (/[\u0000-\u001F\u007F]/.test(name)) {
+  } else if (/\p{Cc}/u.test(name)) {
     errors.name = 'Name cannot contain control characters or line breaks.';
   }
 
@@ -95,7 +95,10 @@ export function ContactSection({
     setBannerError(null);
     const clientErrors = validateClient(name, email, message);
     setFieldErrors(clientErrors);
-    if (Object.keys(clientErrors).length > 0) return;
+    if (Object.keys(clientErrors).length > 0) {
+      document.getElementById('contact-' + Object.keys(clientErrors)[0])?.focus();
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -174,6 +177,7 @@ export function ContactSection({
 
   return (
     <section
+      tabIndex={-1}
       id="contact"
       className="min-h-[92svh] scroll-mt-20 py-20 lg:flex lg:items-center lg:py-28"
     >
@@ -218,13 +222,13 @@ export function ContactSection({
             </div>
           ) : receipt ? (
             <div className="space-y-4 py-3" role="status" aria-live="polite">
-              <div className="flex items-center gap-2.5 text-[var(--mint)]">
+              <div className="flex items-center gap-2.5 text-[var(--mint-ink)]">
                 <CheckCircle2 className="h-6 w-6" />
                 <h3 className="text-xl font-semibold text-[var(--ink)]">Inquiry received</h3>
               </div>
               <p className="text-sm leading-relaxed text-[var(--muted)]">
                 Saved directly to PostgreSQL with status{' '}
-                <span className="rounded bg-[#e9f7f6] px-1.5 py-0.5 font-mono text-xs text-[var(--mint)]">
+                <span className="rounded bg-[#e9f7f6] px-1.5 py-0.5 font-mono text-xs text-[var(--mint-ink)]">
                   {receipt.status}
                 </span>
                 . Thank you for reaching out!
@@ -303,7 +307,7 @@ export function ContactSection({
                     disabled={submitting}
                     aria-invalid={Boolean(fieldErrors.name)}
                     aria-describedby={fieldErrors.name ? 'contact-name-err' : undefined}
-                    className={`w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm text-[var(--ink)] placeholder:text-[#9a99a3] ${
+                    className={`w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm text-[var(--ink)] placeholder:text-[#666573] ${
                       fieldErrors.name ? 'border-rose-400' : 'border-[var(--edge-strong)]'
                     }`}
                   />
@@ -335,7 +339,7 @@ export function ContactSection({
                     disabled={submitting}
                     aria-invalid={Boolean(fieldErrors.email)}
                     aria-describedby={fieldErrors.email ? 'contact-email-err' : undefined}
-                    className={`w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm text-[var(--ink)] placeholder:text-[#9a99a3] ${
+                    className={`w-full rounded-lg border bg-white px-3.5 py-2.5 text-sm text-[var(--ink)] placeholder:text-[#666573] ${
                       fieldErrors.email ? 'border-rose-400' : 'border-[var(--edge-strong)]'
                     }`}
                   />
@@ -372,7 +376,7 @@ export function ContactSection({
                   disabled={submitting}
                   aria-invalid={Boolean(fieldErrors.message)}
                   aria-describedby={fieldErrors.message ? 'contact-message-err' : undefined}
-                  className={`w-full resize-y rounded-lg border bg-white px-3.5 py-2.5 text-sm text-[var(--ink)] placeholder:text-[#9a99a3] ${
+                  className={`w-full resize-y rounded-lg border bg-white px-3.5 py-2.5 text-sm text-[var(--ink)] placeholder:text-[#666573] ${
                     fieldErrors.message ? 'border-rose-400' : 'border-[var(--edge-strong)]'
                   }`}
                 />
