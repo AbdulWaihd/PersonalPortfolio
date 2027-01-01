@@ -18,7 +18,11 @@ using Portfolio.Api.Modules.Settings.Endpoints;
 
 // Load local .env before CreateBuilder so ASPNETCORE_ENVIRONMENT and DATABASE_URL are visible.
 // OS / Docker / CI / Render environment variables always take precedence.
-DotEnvLoader.LoadFromAncestor();
+// An embedding host supplies its own configuration and must not inherit local credentials.
+if (System.Reflection.Assembly.GetEntryAssembly() == typeof(Program).Assembly)
+{
+    DotEnvLoader.LoadFromAncestor();
+}
 
 var builder = WebApplication.CreateBuilder(args);
 

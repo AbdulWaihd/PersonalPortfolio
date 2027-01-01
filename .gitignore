@@ -36,3 +36,10 @@ coverage/
 pgdata/
 *.log
 tmp/
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.trx
+*.coverage
+*.cobertura.xml
