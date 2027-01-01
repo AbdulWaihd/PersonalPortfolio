@@ -7,6 +7,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{827E0CD3-B72
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Portfolio.Api", "src\Portfolio.Api\Portfolio.Api.csproj", "{F9D1554F-AFF3-4C75-AF27-8816861E6642}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Notification.Service", "src\Notification.Service\Notification.Service.csproj", "{E7EEFA2D-1967-4B00-BDA6-F336B3BA34B2}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -29,11 +31,24 @@ Global
 		{F9D1554F-AFF3-4C75-AF27-8816861E6642}.Release|x64.Build.0 = Release|Any CPU
 		{F9D1554F-AFF3-4C75-AF27-8816861E6642}.Release|x86.ActiveCfg = Release|Any CPU
 		{F9D1554F-AFF3-4C75-AF27-8816861E6642}.Release|x86.Build.0 = Release|Any CPU
+		{E7EEFA2D-1967-4B00-BDA6-F336B3BA34B2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E7EEFA2D-1967-4B00-BDA6-F336B3BA34B2}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E7EEFA2D-1967-4B00-BDA6-F336B3BA34B2}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{E7EEFA2D-1967-4B00-BDA6-F336B3BA34B2}.Debug|x64.Build.0 = Debug|Any CPU
+		{E7EEFA2D-1967-4B00-BDA6-F336B3BA34B2}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{E7EEFA2D-1967-4B00-BDA6-F336B3BA34B2}.Debug|x86.Build.0 = Debug|Any CPU
+		{E7EEFA2D-1967-4B00-BDA6-F336B3BA34B2}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E7EEFA2D-1967-4B00-BDA6-F336B3BA34B2}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E7EEFA2D-1967-4B00-BDA6-F336B3BA34B2}.Release|x64.ActiveCfg = Release|Any CPU
+		{E7EEFA2D-1967-4B00-BDA6-F336B3BA34B2}.Release|x64.Build.0 = Release|Any CPU
+		{E7EEFA2D-1967-4B00-BDA6-F336B3BA34B2}.Release|x86.ActiveCfg = Release|Any CPU
+		{E7EEFA2D-1967-4B00-BDA6-F336B3BA34B2}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{F9D1554F-AFF3-4C75-AF27-8816861E6642} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{E7EEFA2D-1967-4B00-BDA6-F336B3BA34B2} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 	EndGlobalSection
 EndGlobal

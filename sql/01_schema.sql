@@ -116,7 +116,7 @@ CREATE TABLE IF NOT EXISTS admin_users (
     last_login_at TIMESTAMPTZ NULL
 );
 
--- 11. Transactional Outbox (used by future Notification microservice lab)
+-- 11. Transactional Outbox (contact notifications)
 CREATE TABLE IF NOT EXISTS outbox_events (
     id            UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
     event_type    TEXT        NOT NULL,
@@ -144,7 +144,12 @@ CREATE INDEX IF NOT EXISTS idx_contact_inquiries_status_created
 CREATE INDEX IF NOT EXISTS idx_resume_downloads_time
     ON resume_downloads (downloaded_at DESC);
 
--- Partial index keeps outbox polling tiny and fast even after thousands of processed events
+-- Status lookups, including terminal failures for manual recovery
 CREATE INDEX IF NOT EXISTS idx_outbox_events_pending
     ON outbox_events (status, next_retry_at)
     WHERE status IN ('pending', 'failed');
+
+-- The worker also checks for expired processing leases, in due-time order.
+CREATE INDEX IF NOT EXISTS idx_outbox_events_due
+    ON outbox_events (next_retry_at, id)
+    WHERE status IN ('pending', 'processing');

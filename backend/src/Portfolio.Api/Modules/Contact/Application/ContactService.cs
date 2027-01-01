@@ -1,25 +1,23 @@
 using System.Net.Mail;
+using System.Text.Json;
+using Portfolio.Api.Common.Outbox;
 using Portfolio.Api.Common.Persistence;
 using Portfolio.Api.Modules.Contact.Domain;
 using Portfolio.Api.Modules.Settings.Application;
 
 namespace Portfolio.Api.Modules.Contact.Application;
 
-/// <summary>
-/// Handles public contact inquiry submissions.
-/// Depends on Settings via ISettingsQueries (module boundary) and outbound alerts via
-/// INotificationSender (DIP port for Feature 07 microservice swap).
-/// </summary>
 public sealed class ContactService(
     PortfolioDbContext dbContext,
     ISettingsQueries settingsQueries,
-    INotificationSender notificationSender,
+    NotificationChannel channel,
     ILogger<ContactService> logger) : IContactService
 {
     public const string InquiryCreatedEventType = "ContactInquiryCreated";
 
     public async Task<ContactSubmissionOutcome> SubmitInquiryAsync(
         SubmitContactRequest request,
+        Guid correlationId,
         CancellationToken cancellationToken)
     {
         // Fail closed: guard server-side before accepting or persisting any submission.
@@ -43,6 +41,7 @@ public sealed class ContactService(
         var now = DateTimeOffset.UtcNow;
         var inquiry = new ContactInquiry
         {
+            Id = Guid.NewGuid(),
             SenderName = normalizedName,
             SenderEmail = normalizedEmail,
             Message = normalizedMessage,
@@ -50,31 +49,21 @@ public sealed class ContactService(
             CreatedAt = now
         };
 
+        var notification = new OutboxEvent
+        {
+            EventType = InquiryCreatedEventType,
+            CreatedAt = now,
+            Payload = JsonSerializer.Serialize(
+                new ContactEventData(inquiry.Id, correlationId, channel.Name), JsonSerializerOptions.Web)
+        };
+
+        // One EF unit of work commits both rows or neither. No network delivery on this path.
         dbContext.ContactInquiries.Add(inquiry);
+        dbContext.OutboxEvents.Add(notification);
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        var notification = new ContactNotificationEvent(
-            EventId: Guid.NewGuid(),
-            EventType: InquiryCreatedEventType,
-            OccurredAt: now,
-            InquiryId: inquiry.Id,
-            MessageLength: inquiry.Message.Length);
-
-        // Post-commit side-effect isolation: never roll back or return 500 for an already-persisted
-        // inquiry if a downstream alert adapter fails. Feature 07 moves this to outbox_events
-        // inside the same DB transaction for guaranteed at-least-once delivery.
-        try
-        {
-            await notificationSender.SendContactInquiryAlertAsync(notification, cancellationToken);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
-        {
-            logger.LogWarning(
-                ex,
-                "Post-commit contact notification failed: EventId={EventId} InquiryId={InquiryId}",
-                notification.EventId,
-                notification.InquiryId);
-        }
+        logger.LogInformation("Contact notification queued. EventId={EventId} CorrelationId={CorrelationId}",
+            notification.Id, correlationId);
 
         return new ContactSubmissionOutcome.Created(
             new ContactInquiryCreatedDto(inquiry.Id, inquiry.Status, inquiry.CreatedAt));
