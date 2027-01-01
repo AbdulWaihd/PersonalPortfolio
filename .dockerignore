@@ -1,0 +1,16 @@
+# Allow only the SDK policy and API project in the root build context.
+# This also excludes frontend/node_modules and frontend/dist.
+**
+!global.json
+!backend/src/Portfolio.Api/**
+
+**/.env
+**/.env.*
+**/bin
+**/obj
+**/node_modules
+**/appsettings.Development.json
+**/appsettings.Local.json
+**/*.key
+**/*.pem
+**/*.pfx
