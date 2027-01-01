@@ -63,10 +63,7 @@ public static class SettingsEndpoints
         SettingsCommandService commands,
         CancellationToken cancellationToken)
     {
-        var announcementKind = patch.AnnouncementText.ValueKind;
-        var announcement = announcementKind == JsonValueKind.String ? patch.AnnouncementText.GetString()!.Trim() : null;
-        if (announcementKind is not (JsonValueKind.String or JsonValueKind.Null or JsonValueKind.Undefined) ||
-            announcement is { Length: > 500 } || announcement?.Contains('\0') == true)
+        if (!patch.TryGetAnnouncement(out var announcement))
         {
             return TypedResults.ValidationProblem(new Dictionary<string, string[]>
             {
@@ -75,7 +72,7 @@ public static class SettingsEndpoints
         }
 
         if (patch.ContactFormEnabled is null && patch.MaintenanceMode is null && patch.OpenToWork is null &&
-            announcementKind == JsonValueKind.Undefined)
+            patch.AnnouncementText.ValueKind == JsonValueKind.Undefined)
         {
             return TypedResults.Problem(
                 statusCode: StatusCodes.Status400BadRequest,
@@ -83,7 +80,7 @@ public static class SettingsEndpoints
                 detail: "Supply at least one site setting to update.");
         }
 
-        var settings = await commands.UpdateAsync(patch, string.IsNullOrEmpty(announcement) ? null : announcement, cancellationToken);
+        var settings = await commands.UpdateAsync(patch, announcement, cancellationToken);
         return settings is null ? SettingsUnavailable() : TypedResults.Ok(settings);
     }
 

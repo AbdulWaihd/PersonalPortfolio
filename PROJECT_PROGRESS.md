@@ -2,7 +2,7 @@
 
 - **Last Updated:** 2027-01-02
 - **Current Phase:** Feature-Based Implementation (Accelerated Strategy — 1 Feature / Chat)
-- **Current Branch:** `feature-07` (branched from `Development` at `4b12aef`, the merge of PR #6)
+- **Current Branch:** `feature-08` (branched from `Development` at `d38da29`, the merge of PR #8)
 - **Git Identity:** Local-only `Sheikh Abdul Wahid <sheikhwahid2002@gmail.com>` (company `codestrix.in` untouched; `origin` remote configured)
 - **Git Workflow Preference:** After each completed & verified feature, stage, commit (verifying no secrets/.env), and push the active feature branch to `origin` automatically.
 
@@ -46,6 +46,48 @@
   - DI selects an HTTP or standalone log adapter behind `INotificationSender`. Each worker claims only its own channel. The HTTP adapter uses a three-second timeout and disables redirects. The internal API key comes from the environment and the receiver checks it before binding JSON.
   - The separate ASP.NET Core 10 `Notification.Service` accepts `POST /internal/v1/notifications` on the private Compose network. It stores a unique event ID and timestamp in its own SQLite volume. First delivery and duplicates return `204`. This lab simulates an alert with a durable receipt and structured log. No email or Telegram message is sent.
   - The outbox contains IDs and the channel. The HTTP body contains the event ID, type, UTC time and a fixed summary. The correlation ID travels in a header. The [Contact module guide](backend/src/Portfolio.Api/Modules/Contact/README.md) explains the transaction, eventual consistency, at-least-once delivery, idempotency, DI lifetimes and SOLID tradeoffs.
+- **Feature 08 — Automated regression testing**
+  - Added two .NET 10 xUnit projects to `backend/Portfolio.sln` and four React test files under `frontend/tests/`. The [local runbook](#running-the-tests) covers independent suites, watch mode and coverage. The [verification record](#feature-08-verification) includes timings, isolation checks and remaining risks.
+  - Kept the ADR-001 service boundaries, API routes, database schema, cookie policies, rate limits and Three.js implementation intact. The API loads the local `.env` only when launched as the entry application. Embedded hosts supply their own configuration. The receiver exposes its entry point to the test host. Announcement normalization and outbox completion are now small internal methods so tests can exercise the same code paths with explicit inputs and timestamps.
+
+## Running the tests
+
+Run these commands from the repository root with the .NET SDK selected by `global.json` and Node 22 (verified with 22.23.2). Only the integration project, the full backend suite and backend coverage need Docker running. Testcontainers pulls PostgreSQL 16 Alpine and its cleanup helper on first use. No running application, Compose stack, local credentials or preexisting database is needed. Missing Docker causes a test failure.
+
+| Task | Command |
+| --- | --- |
+| Release build with warnings treated as errors | `dotnet build backend/Portfolio.sln -c Release -warnaserror` |
+| All backend tests | `dotnet test backend/Portfolio.sln -c Release` |
+| Unit only | `dotnet test backend/tests/Portfolio.UnitTests -c Release` |
+| Integration only | `dotnet test backend/tests/Portfolio.IntegrationTests -c Release` |
+| Backend tests and merged coverage | `sh backend/coverage.sh` |
+| Install frontend dependencies from the lockfile | `npm --prefix frontend ci` |
+| Frontend tests once | `npm --prefix frontend test` |
+| Frontend watch mode | `npm --prefix frontend run test:watch` |
+| Frontend tests and coverage | `npm --prefix frontend run test:coverage` |
+| Typecheck and build | `npm --prefix frontend run typecheck && npm --prefix frontend run build` |
+
+For a focused rerun, append `--filter FullyQualifiedName~OutboxTests` to the integration command or run `npm --prefix frontend test -- ContactSection`. The coverage script restores the pinned ReportGenerator tool and merges only the current run's two Coverlet reports. Open `backend/coverage/index.html` and `frontend/coverage/index.html` locally. The merged `Cobertura.xml`, frontend `coverage-summary.json` and `lcov.info` are machine-readable. Build outputs, reports, test results, SQLite files and environment files stay out of Git.
+
+For Feature 09, use the one-shot commands on a Docker-capable runner. Restore dependencies, build, run tests and publish reports as job artifacts. A nonzero exit should stop promotion. Watch mode is for local editing. The GitHub Actions workflow and deployment remain separate work.
+
+### How the tests work
+
+**Testing pyramid.** Unit tests answer one question cheaply, such as which fields fail after trimming an inquiry. Integration tests exercise several real components together. For example, an API request that fails midway through persistence must leave both database tables empty. An end-to-end test would drive a real browser through the deployed frontend, proxy, API and database. Keep most variations in the fast tests, cover infrastructure risks with integrations and reserve browser runs for a few complete journeys. The jsdom checks here exercise React components and their API client. They do not run a browser or GPU.
+
+**Arrange, Act, Assert.** In [the contact tests](backend/tests/Portfolio.UnitTests/ServiceTests.cs), arrange a request and settings, act by submitting it, then assert the result and stored values. An assertion states the expected observable outcome. An xUnit `[Fact]` represents one scenario. A `[Theory]` runs the same rule with several inputs. Boundary tests pair 1, 2, 120 and 121 characters for a name, then exercise email and message limits separately. A regression test preserves that rule when someone later edits the validator.
+
+**Test doubles and dependency injection.** A stub supplies a known answer, such as disabled settings. EF InMemory is a fake used for unit-level service state. A spy records calls, such as the resume print action. A mock can also enforce an interaction, such as sending a fresh CSRF header on a PATCH. The tests replace the smallest useful boundary. The real sender still builds HTTP requests, and the real frontend client still parses errors and retry headers.
+
+**SOLID in practice.** Separate validation, scheduling and transport responsibilities make failures easier to locate. The processor depends on the small `INotificationSender` interface, illustrating dependency inversion and interface segregation. The log and HTTP adapters honor one result and cancellation contract, illustrating substitution. DI can supply another adapter without editing the processor, illustrating open/closed design.
+
+**Real storage and isolated hosts.** [PostgresFixture](backend/tests/Portfolio.IntegrationTests/PostgresFixture.cs) starts one disposable container, applies `sql/01_schema.sql` and `sql/02_seed.sql` to a template, and clones it under a generated database name for each database test. This lets PostgreSQL enforce transactions, JSONB, constraints and row locks. The collection fixture owns the container and all clones. [WebApplicationFactory](backend/tests/Portfolio.IntegrationTests/TestHosts.cs) runs the actual ASP.NET Core pipelines in memory with production settings, HTTPS request semantics and ephemeral Data Protection keys. The API checks the configured connection against the fixture before bootstrap can query it. Each receiver test uses its own temporary directory and clears its SQLite connection pool before deleting it.
+
+**Deterministic worker tests.** Most [outbox tests](backend/tests/Portfolio.IntegrationTests/OutboxTests.cs) drive one scoped processor at a time. One test holds a row lock while a worker claims another. Others pause HTTP on a task signal, advance a lease in SQL, then release the old request to test stale completion. The retry rule accepts an explicit completion time for exact 5- and 10-second assertions. A stalled handler waits for the real three-second timeout. Hosted-worker cases synchronize with a failed poll or an in-flight delivery to verify recovery and graceful shutdown. Bounded waits fail a stuck test. They never decide success based on a guessed delay.
+
+**At-least-once delivery.** [The lost acknowledgment test](backend/tests/Portfolio.IntegrationTests/ReceiverTests.cs) lets the real service commit its SQLite receipt and drops the HTTP reply. A new API host retries the same durable job. Both POST bodies must match, only one receipt may exist, and the outbox must finish on attempt two. The same tests check the exact redacted fields, correlation ID, missing or repeated keys, concurrent duplicates and operator replay after terminal failure.
+
+**Component tests.** React Testing Library finds forms, labels, alerts, headings and buttons the way a visitor or owner encounters them. Vitest controls `fetch` and advances the retry countdown with fake timers. Only the two rendering components are replaced at the scene boundary. The tests exercise loading and empty views, cached fallback, stale requests, disabled submissions, draft preservation, announcements, printing, authentication, session expiry and partial settings updates.
 
 ## Running the Local Stack
 
@@ -165,6 +207,51 @@ Run `npm run dev` from `frontend/`. Open `/admin` at the `http://localhost` URL 
 | Database and cleanup | `EXPLAIN ANALYZE` used `idx_outbox_events_due` with 10,000 processed rows inside a rolled-back transaction. Removed the isolated test stack and both test volumes. Applied the index to the existing local database and confirmed unchanged counts for inquiries, events, owners and downloads. |
 | Secret scan | Gitleaks found no leaks in the staged diff or full staged files. A separate comparison found no local or test credentials in the staged content. |
 
+### Feature 08 verification
+
+Verified on 2027-01-02, macOS arm64. Each full run passed **133 of 133** cases with **0 failures and 0 skips**. Each timing below is the duration reported by the respective runner. The two backend commands took 18.656 s and 16.949 s wall time with a prior Release build. Timings vary with Docker startup and machine load.
+
+| Suite | Passed / total per run | Run 1 | Run 2 | Coverage run |
+| --- | ---: | ---: | ---: | ---: |
+| xUnit unit | 61 / 61 | 519 ms | 591 ms | 478 ms |
+| xUnit integration | 49 / 49 | 16 s | 14 s | 14 s |
+| Vitest component | 23 / 23 | 1.87 s | 1.87 s | 2.97 s |
+
+- Standalone reruns passed all 61 unit cases in 373 ms and all 49 integration cases in 14 s. The Release solution built with zero warnings and errors. Clean `npm ci`, TypeScript checking and production build passed. Explicit Vitest watch mode ran all eight contact cases, waited for changes and passed a manual rerun. The frontend build took 3.201 s including TypeScript, with the Three.js bundle still split.
+- Compose built and started PostgreSQL, the API and Notification.Service in a separate project with fresh credentials, isolated volumes, a distinct database container name and no host port bindings. All three became healthy. Both readiness probes passed and the API returned five seeded projects. Build, checks and teardown together took 22.053 s.
+- The second backend run inherited unusable external database and notification addresses, unrelated bootstrap values and a sentinel receipt path. Tests still passed and left that path absent. The second UI run also ignored an unrelated API base URL. Read-only before/after snapshots of all 11 development tables matched in both count and ordered row fingerprints, including the original owner and settings. The temporary Compose project, test containers, test databases and receipt directories were removed.
+- Gitleaks and direct comparisons against ignored local credentials checked the staged content, test fixtures, logs and reports before publishing. No secrets were found. Captured application logs stay in memory and regression checks reject contact details, private summaries and internal keys.
+
+#### Coverage and gaps
+
+The table groups the merged Cobertura file by source path, counting each executable line once. Both suites can exercise the same line. Adding their percentages would double-count it. V8 includes the scene in the full frontend figure so the cost of the jsdom boundary stays visible.
+
+| Backend area | Covered / executable lines | Line coverage |
+| --- | ---: | ---: |
+| API host and Common | 312 / 366 | 85.25% |
+| Auth | 131 / 135 | 97.04% |
+| Contact including outbox processor | 289 / 292 | 98.97% |
+| Portfolio | 413 / 469 | 88.06% |
+| Settings | 108 / 111 | 97.30% |
+| Notification.Service | 113 / 116 | 97.41% |
+| **Combined backend** | **1,366 / 1,489** | **91.7%** |
+
+| Frontend area | Covered / executable lines | Line coverage |
+| --- | ---: | ---: |
+| ContactSection | 70 / 79 | 88.61% |
+| WorkSection | 65 / 66 | 98.48% |
+| CaseStudyPage | 33 / 37 | 89.19% |
+| Admin including API calls | 91 / 98 | 92.86% |
+| Public API client | 68 / 76 | 89.47% |
+| Bootstrap hook | 32 / 37 | 86.49% |
+| All frontend outside `src/scene` | 539 / 636 | 84.75% |
+| Three.js scene and rendering boundary | 0 / 1,008 | 0% |
+| **Full frontend** | **539 / 1,644** | **32.78%** |
+
+Branch coverage was **82.1%** on the backend (340/414) and **42.85%** across the full frontend (447/1,043). Coverage shows which paths executed. A test can run every line and still miss a wrong result. For example, checking a duplicate response status alone would miss a second receipt. The independent SQL assertion catches that regression.
+
+**Remaining gaps.** Browser routing through the real proxy, cross-browser cookie handling, WebGL rendering, audio and context loss still need browser verification. The in-memory hosts do not reproduce TLS termination, Kestrel transport limits, a machine crash or network partitions. The tests exercise lease recovery and lost replies explicitly. Local `.env` discovery, some CORS paths, password rehash upgrades and cancellation during a database claim remain uncovered. Logout verifies cookie deletion and subsequent denial for that client. The existing stateless session design has no server-side revocation list for a previously copied cookie.
+
 ## Known Issues / Pending Owner Content TODOs
 - Unverified tech-tag assignments on `multi-llm-rag-nli-verification` (`FastAPI`), `ai-virtual-companion`, and `dr-crop` — confirm or edit via Admin later.
 - Missing real data left `NULL`/`TODO`: company name & dates for internship, degree dates, GitHub/live demo URLs, resume PDF, certifications, public links.
@@ -174,6 +261,5 @@ Run `npm run dev` from `frontend/`. Open `/admin` at the `http://localhost` URL 
 - Learning check-ins still open include explaining the Admin boundary and N+1 prevention. Practice the [Feature 07 walkthrough](backend/src/Portfolio.Api/Modules/Contact/README.md) by tracing one lost HTTP response.
 
 ## Pending Features (Ordered)
-- **Feature 08 (NEXT)** — Automated testing with xUnit and frontend tests. Turn the manual rollback, lost acknowledgment, concurrency, retry and recovery checks into repeatable integration tests.
-- **Feature 09:** GitHub Actions CI + Performance/3D/a11y & Security Hardening
+- **Feature 09 (NEXT)** — GitHub Actions CI + Performance/3D/a11y & Security Hardening
 - **Feature 10:** \$0 Free-Tier Production Deployment (Neon + Render + Cloudflare Pages `/api/*` proxy) + Final Mock Interview
