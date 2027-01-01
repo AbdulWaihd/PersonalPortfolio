@@ -25,3 +25,7 @@ Production HTTPS API responses enable HSTS. Before deployment, configure HTTPS a
 3. Configure Cloudflare Pages with root `frontend`, build `npm ci && npm run build`, output `dist`. Leave `VITE_API_BASE_URL` unset. Set production-only `API_ORIGIN` to the exact HTTPS Render origin without a trailing slash and store the matching proxy key as an encrypted Functions secret. Never expose production secrets to preview builds. Deploy the functions together with the assets.
 4. Verify both health routes, projects, a case-study deep link, settings, owner cookies and CSRF over the Pages hostname. Test the contact flow with a labeled synthetic submission. Check cold-start fallback, request limits, and headers. Record actual URLs only after verification.
 5. To roll back, restore the prior Pages deployment and compatible Render build. Preserve Neon data. If a schema change is involved, verify a database restore on a separate branch before any cutover.
+
+### Linked Neon database
+
+Run `npm ci` at the repository root for Neon tooling. The ignored `.neon` links the project locally. `neon env pull` targets the ignored `.env.neon` via `neon.ts`. Keep the root `.env` for local Docker and the development API. Use the direct Neon endpoint for SQL administration and the pooled endpoint for the Render connection in Npgsql format. Never expose either URL to Vite or commit credentials.

@@ -46,3 +46,4 @@ tmp/
 .wrangler/
 .dev.vars
 .dev.vars.*
+.neon

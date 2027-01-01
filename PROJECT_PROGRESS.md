@@ -273,7 +273,7 @@ Branch coverage was **82.1%** on the backend (340/414) and **42.85%** across the
 
 ## Feature 10 in progress
 
-Prepared the Render blueprint, Pages API and health functions, authenticated client IP forwarding and [deployment checklist](docs/11-deployment.md#feature-10-provisioning-checklist). Release build passed with zero warnings and errors. All 61 unit, 53 integration and 27 frontend tests passed locally. Wrangler compiled both proxy routes. Frontend lint, typecheck and production build passed. Provider authentication, provisioning, live checks and the mock interview remain pending.
+Prepared the Render blueprint, Pages API and health functions, authenticated client IP forwarding and [deployment checklist](docs/11-deployment.md#feature-10-provisioning-checklist). Release build passed with zero warnings and errors. All 61 unit, 53 integration and 27 frontend tests passed locally. Wrangler compiled both proxy routes. Frontend lint, typecheck and production build passed. Linked the existing Neon project and applied the schema and seed to its empty default database. Both direct and pooled TLS connections verified 11 tables, 5 projects, 21 technologies and 1 settings row. Render and Cloudflare deployment, live checks and the mock interview remain pending.
 
 ## Pending Features (Ordered)
 - **Feature 10 (IN PROGRESS)** — \$0 Free-Tier Production Deployment (Neon + Render + Cloudflare Pages `/api/*` proxy) + Final Mock Interview
