@@ -1,3 +1,4 @@
+import { Modal } from './Modal';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, FileText, Search, Sparkles, Volume2, X } from 'lucide-react';
 import type { ProjectSummaryDto } from '../lib/types';
@@ -42,8 +43,7 @@ export function CommandPalette({
     if (!open) return;
     setQuery('');
     setSelectedIndex(0);
-    const id = window.setTimeout(() => inputRef.current?.focus(), 20);
-    return () => window.clearTimeout(id);
+    inputRef.current?.focus();
   }, [open]);
 
   const items = useMemo<PaletteItem[]>(() => {
@@ -99,6 +99,11 @@ export function CommandPalette({
     setSelectedIndex(0);
   }, [query]);
 
+  const activeId = items[selectedIndex]?.id;
+  useEffect(() => {
+    if (open && activeId) document.getElementById(activeId)?.scrollIntoView?.({ block: 'nearest' });
+  }, [activeId, open]);
+
   if (!open) return null;
 
   const execute = (item: PaletteItem) => {
@@ -107,30 +112,29 @@ export function CommandPalette({
   };
 
   return (
-    <div
-      className="no-print fixed inset-0 z-50 flex items-start justify-center bg-[#121022]/45 px-4 pt-[12vh] backdrop-blur-sm"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Quick jump command palette"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+    <Modal
+      className="no-print fixed inset-0 flex items-start justify-center bg-[#121022]/45 px-4 pt-[12vh] backdrop-blur-sm"
+      label="Quick jump command palette"
+      onClose={onClose}
     >
       <div className="w-full max-w-lg overflow-hidden rounded-2xl border border-[var(--edge)] bg-white shadow-2xl">
         <div className="flex items-center gap-3 border-b border-[var(--edge)] px-4 py-3">
           <Search className="h-4 w-4 text-[var(--muted)]" />
           <input
             ref={inputRef}
+            role="combobox"
+            aria-label="Search chapters, projects and actions"
+            aria-controls="jump-options"
+            aria-expanded="true"
+            aria-autocomplete="list"
+            aria-activedescendant={activeId}
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Jump to chapter, case study, or action..."
             className="w-full bg-transparent text-sm text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none"
             onKeyDown={(e) => {
-              if (e.key === 'Escape') {
-                e.preventDefault();
-                onClose();
-              } else if (e.key === 'ArrowDown') {
+              if (e.key === 'ArrowDown') {
                 e.preventDefault();
                 setSelectedIndex((i) => (items.length ? (i + 1) % items.length : 0));
               } else if (e.key === 'ArrowUp') {
@@ -152,17 +156,21 @@ export function CommandPalette({
           </button>
         </div>
 
-        <ul className="max-h-80 overflow-y-auto p-2">
+        <ul id="jump-options" role="listbox" aria-label="Jump destinations" className="max-h-80 overflow-y-auto p-2">
           {items.length === 0 ? (
-            <li className="px-3 py-6 text-center text-sm text-[var(--muted)]">
+            <li role="option" aria-selected="false" aria-disabled="true" className="px-3 py-6 text-center text-sm text-[var(--muted)]">
               No matching chapters or projects for &ldquo;{query}&rdquo;.
             </li>
           ) : (
             items.map((item, idx) => {
               const selected = idx === selectedIndex;
               return (
-                <li key={item.id}>
+                <li key={item.id} role="presentation">
                   <button
+                    id={item.id}
+                    role="option"
+                    aria-selected={selected}
+                    tabIndex={-1}
                     type="button"
                     onMouseEnter={() => setSelectedIndex(idx)}
                     onClick={() => execute(item)}
@@ -197,6 +205,6 @@ export function CommandPalette({
           <span>Esc Close</span>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

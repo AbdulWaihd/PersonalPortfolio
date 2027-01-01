@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import App from '../src/App';
 import { FALLBACK_PROJECT_DETAILS, FALLBACK_PROFILE, FALLBACK_PROJECTS, FALLBACK_TECHNOLOGIES } from '../src/lib/fallbackData';
 
-vi.mock('../src/scene/WahidStage', () => ({ WahidStage: () => null }));
+vi.mock('../src/scene/StageSlot', () => ({ StageSlot: () => null }));
 vi.mock('../src/scene/AmbientDust', () => ({ AmbientDust: () => null }));
 
 afterEach(() => window.history.replaceState({}, '', '/'));
@@ -58,7 +58,7 @@ it('navigates via the keyboard palette and labels offline case studies', async (
   await screen.findByText('Back on Monday');
   await user.keyboard('{Control>}k{/Control}');
   const palette = screen.getByRole('dialog', { name: /Quick jump/ });
-  await user.type(within(palette).getByRole('textbox'), 'Dr. Crop{Enter}');
+  await user.type(within(palette).getByRole('combobox'), 'Dr. Crop{Enter}');
   const article = await screen.findByRole('article');
   expect(location.pathname).toBe('/projects/dr-crop');
   expect(within(article).getByText('Static fallback')).toBeVisible();
@@ -80,4 +80,18 @@ it('uses live case studies and respects a 404 even for a project in the local ca
   expect(await screen.findByRole('heading', { name: 'Case study not found' })).toBeVisible();
   expect(screen.queryByRole('heading', { name: 'Live case study' })).not.toBeInTheDocument();
   expect(fetch).toHaveBeenLastCalledWith('/api/v1/projects/hyperlocal-service-booking', expect.anything());
+});
+
+it('moves keyboard selection in the palette and closes from the close button with Escape', async () => {
+  const user = showPortfolio();
+  await screen.findByText('Back on Monday');
+  await user.keyboard('{Control>}k{/Control}');
+  const search = screen.getByRole('combobox');
+  expect(search).toHaveFocus();
+  await user.keyboard('{ArrowDown}');
+  expect(search).toHaveAttribute('aria-activedescendant', 'ch-work');
+  await user.tab();
+  expect(screen.getByRole('button', { name: 'Close command palette' })).toHaveFocus();
+  await user.keyboard('{Escape}');
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });

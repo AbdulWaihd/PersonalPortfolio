@@ -76,5 +76,5 @@ Special Focus Modules: **C (Architecture)**, **D (SOLID)**, **F (System Design)*
 - `[ ]` Debugging, Browser DevTools, Network inspection
 - `[B]` Unit, API integration and component testing with xUnit, PostgreSQL Testcontainers, WebApplicationFactory, Vitest and React Testing Library. [Runbook and examples](../PROJECT_PROGRESS.md#running-the-tests)
 - `[B]` Docker images, Containers, Dockerfiles, Docker Compose *(Compose + DB volume + healthcheck running live; API Dockerfile on Day 10)*
-- `[ ]` CI/CD pipelines, GitHub Actions, Automation workflows
+- `[B]` GitHub Actions CI, test artifacts and Compose readiness. Deployment remains pending.
 - `[ ]` Deployment, Environment/secret management, Production config, Documentation

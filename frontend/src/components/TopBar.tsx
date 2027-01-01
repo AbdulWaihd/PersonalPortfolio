@@ -1,5 +1,5 @@
 import { Menu, X } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 export type ChapterId = 'intro' | 'work' | 'systems' | 'contact';
 
@@ -33,13 +33,22 @@ export function TopBar({
 }: TopBarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
+  const menuToggle = useRef<HTMLButtonElement>(null);
+
   const handleNav = (id: ChapterId) => {
     setMobileOpen(false);
     onNavigateChapter(id);
   };
 
   return (
-    <header className="no-print fixed inset-x-0 top-0 z-30 border-b border-[rgba(21,21,39,0.08)] bg-white/85 backdrop-blur-md">
+    <header
+      onKeyDown={event => {
+        if (mobileOpen && event.key === 'Escape') {
+          setMobileOpen(false);
+          menuToggle.current?.focus();
+        }
+      }}
+      className="no-print fixed inset-x-0 top-0 z-30 border-b border-[rgba(21,21,39,0.08)] bg-white/85 backdrop-blur-md">
       {/* 2px gradient scroll progress hairline */}
       <div
         aria-hidden="true"
@@ -51,7 +60,7 @@ export function TopBar({
         />
       </div>
 
-      <div className="mx-auto flex h-[72px] w-[min(90%,1240px)] items-center justify-between gap-3">
+      <div className="site-navigation mx-auto flex h-[72px] w-[min(90%,1240px)] items-center justify-between gap-3">
         <button
           type="button"
           onClick={onGoHome}
@@ -93,7 +102,7 @@ export function TopBar({
             type="button"
             onClick={onOpenPalette}
             className="btn-pill hidden md:inline-flex"
-            aria-label="Open command palette"
+            aria-label="Jump (⌘K) — open command palette"
           >
             <span>Jump</span>
             <kbd className="rounded bg-[#efeff1] px-1.5 py-0.5 font-mono text-[11px] text-[#52525b]">
@@ -104,6 +113,7 @@ export function TopBar({
           <button
             type="button"
             onClick={onToggleMotion}
+            aria-label={motionEnabled ? 'Motion: On' : 'Motion: Off'}
             aria-pressed={motionEnabled}
             className="btn-pill font-mono text-[12px]"
           >
@@ -119,6 +129,8 @@ export function TopBar({
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
             className="btn-pill !px-2.5 lg:hidden"
+            ref={menuToggle}
+            aria-controls={mobileOpen ? 'mobile-navigation' : undefined}
             aria-expanded={mobileOpen}
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
           >
@@ -128,7 +140,7 @@ export function TopBar({
       </div>
 
       {mobileOpen && (
-        <div className="border-t border-[var(--edge)] bg-white/95 px-5 py-3 backdrop-blur-md lg:hidden">
+        <div id="mobile-navigation" className="border-t border-[var(--edge)] bg-white/95 px-5 py-3 backdrop-blur-md lg:hidden">
           <div className="mx-auto flex max-w-xl flex-wrap items-center gap-2">
             {CHAPTERS.map((ch) => (
               <button
@@ -143,6 +155,7 @@ export function TopBar({
             <button
               type="button"
               onClick={() => {
+                menuToggle.current?.focus();
                 setMobileOpen(false);
                 onOpenPalette();
               }}
