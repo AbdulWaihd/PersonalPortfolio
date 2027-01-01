@@ -1,8 +1,8 @@
 # PROJECT_PROGRESS.md
 
-- **Last Updated:** 2026-12-30
+- **Last Updated:** 2026-12-31
 - **Current Phase:** Feature-Based Implementation (Accelerated Strategy — 1 Feature / Chat)
-- **Current Branch:** `feature-02` (branched from `Development` at `0c62433`)
+- **Current Branch:** `feature-03` (branched from `feature-02` at `eb65119`)
 - **Git Identity:** Local-only `Sheikh Abdul Wahid <sheikhwahid2002@gmail.com>` (company `codestrix.in` untouched; `origin` remote configured)
 - **Git Workflow Preference:** After each completed & verified feature, stage, commit (verifying no secrets/.env), and push the active feature branch to `origin` automatically.
 
@@ -14,12 +14,18 @@
   - Created `sql/02_seed.sql` (idempotent `ON CONFLICT DO NOTHING`; 21 technologies, 5 projects [3 featured + 2 archive], 18 links, 1 settings row `id=1`, 1 internship, 1 education; zero fabricated URLs/stats/dates).
   - Created `sql/03_queries.sql` (`LEFT JOIN` + `ARRAY_AGG`, reverse tech filter, `GROUP BY` + `HAVING`, settings snapshot, `EXPLAIN ANALYZE`).
   - Verified live on `portfolio-db`: idempotency pass (0 duplicates on run 2), `EXPLAIN ANALYZE` hit `idx_project_technologies_tech_id` (`0.037 ms`), and **6/6 constraint tests passed** (rolled back cleanly).
-- **Feature 02 — ASP.NET Core 10 Modular Monolith Skeleton & Read API** *(Implemented, Verified & Committed on `feature-02`)*
+- **Feature 02 — ASP.NET Core 10 Modular Monolith Skeleton & Read API** *(Committed: `eb65119` on `feature-02` / `origin/feature-02`)*
   - Added `global.json` (SDK `10.0.400`, `latestFeature`), `backend/Portfolio.sln`, and `backend/src/Portfolio.Api/` (`net10.0`, `Npgsql.EntityFrameworkCore.PostgreSQL 10.0.4`, `Microsoft.AspNetCore.OpenApi 10.0.11`).
   - Organized by ADR-001 modules: `Modules/Portfolio/`, `Modules/Settings/`, `Modules/Contact/` (reserved boundary README only), plus `Common/` (`DotEnvLoader`, `ConnectionStringResolver`, `GlobalExceptionHandler`, `DatabaseReadinessHealthCheck`, `HealthEndpoints`, `CorsExtensions`, `PortfolioDbContext`).
   - Mapped EF Core entities onto existing snake_case PostgreSQL tables (`projects`, `technologies`, `project_technologies`, `site_settings`, `experience`, `education`, `certifications`) with explicit `IEntityTypeConfiguration<T>` classes — no tables dropped/recreated.
   - Resolved real macOS port collision: moved `portfolio-db` host binding in `docker-compose.yml` to `127.0.0.1:${POSTGRES_PORT:-5434}:5432` (and `.env` / `.env.example` to `5434`) because native macOS Postgres occupies `127.0.0.1:5432` and `hyperlocal-db` occupies `127.0.0.1:5433`. Data volume `pg_data` preserved intact.
   - Verified `dotnet build backend/Portfolio.sln` (`0 Warning(s), 0 Error(s)`), all 7 endpoints live (`200`, filters, `Cache-Control: public, max-age=60`, `400`/`404` RFC 7807 `ProblemDetails` with `traceId`, `200` vs `503` readiness with DB down, CORS preflight, OpenAPI `3.1.1` in Dev / `404` in Prod), and **13 total SQL commands across 11 DB-hitting requests (zero N+1)**.
+- **Feature 03 — Contact Write API & Resume Download Tracking** *(Implemented, Verified & Committed on `feature-03`)*
+  - Implemented `Modules/Contact/` (`Domain/ContactInquiry.cs`, `Infrastructure/ContactInquiryConfiguration.cs`, `Infrastructure/LogNotificationSender.cs`, `Application/ContactDtos.cs`, `INotificationSender.cs`, `IContactService.cs`, `ContactService.cs`, `Endpoints/ContactEndpoints.cs`) and updated `Modules/Contact/README.md`.
+  - Added server-side `contact_form_enabled` guard (calls `ISettingsQueries` module boundary; fails closed with `503` if singleton row missing, returns `403 ProblemDetails` when disabled), DB-aligned validation (`trim` bounds `2..120`, `5..254`, `10..4000`, strict email + control-char checks), and PII-free `LogNotificationSender` (`Singleton`) behind `INotificationSender` port (DIP/Strategy/OCP for Feature 07 swap). Post-commit notification errors are isolated so an already-persisted inquiry never returns `500`.
+  - Added `ResumeDownload` entity, `ResumeDownloadConfiguration`, `IPortfolioCommands`/`PortfolioCommandService` (ISP separation from `IPortfolioQueries`), and `POST /api/v1/resume/download` inside `Modules/Portfolio/` (`ADR-001`), supporting empty `sendBeacon`/bodyless POSTs, optional JSON `{resumeVersion, source}`, safe regex/length validation, `400`/`415 ProblemDetails`.
+  - Added `Common/Http/RateLimitingExtensions.cs` (IP-partitioned sliding-window policies: Contact `5 / 10 min`, Resume Download `20 / 1 min`), wired in `Program.cs` after `UseCors()` and before endpoints, returning `429 ProblemDetails` with `traceId`, CORS headers, and `Retry-After` fallback (`600s` / `60s` when `SlidingWindowRateLimiter` omits metadata).
+  - Verified live against `127.0.0.1:5434`: `dotnet build` (`0 Warning(s), 0 Error(s)`), regression smoke (`200` on `/health/live`, `/health/ready`, `/api/v1/settings/public`, `/api/v1/projects`), OpenAPI `3.1.1` lists both POST routes (Dev only; Prod `404`), CORS preflight `204`, Contact `400`/`201`/`403`/`429` (`Retry-After: 600`), Resume `201` (empty, `{}`, valid)/`400`/`415`/`429` (`Retry-After: 60`), **zero raw PII in API logs**, and DB restored clean (`contact_inquiries = 0`, `resume_downloads = 0`, `contact_form_enabled = true`).
 
 ## Important File References
 - `docs/01-requirements.md` — Product vision, personas, FR-01..09, NFRs, YAGNI scope
@@ -45,6 +51,7 @@
 - Active local port conflicts to watch in future features: native macOS Postgres on `127.0.0.1:5432`; `hyperlocal-db` on `127.0.0.1:5433`; `hv1414-admin` on `127.0.0.1:5173` (relevant when starting Vite in Feature 04!).
 - Feature 01 tests: Schema Run 1 & Run 2 OK; Seed idempotency OK; Reference queries OK; `EXPLAIN ANALYZE` OK; 6/6 constraint tests OK.
 - Feature 02 tests: `dotnet build` (`0` warnings, `0` errors); all 7 endpoints verified live; query filters verified; `400`/`404` `ProblemDetails` + `traceId` verified; `/health/live` `200` & `/health/ready` `503` verified with DB down; OpenAPI `3.1.1` Dev-only verified; CORS preflight verified; EF Core SQL logs verified zero N+1.
+- Feature 03 tests: `dotnet build` (`0` warnings, `0` errors); `POST /api/v1/contact` verified (`400` bounds/email/display-name/malformed JSON, `201` trimmed DB persist, PII-free `LogNotificationSender` log, `403` when `contact_form_enabled=false`, `429` on #6 with `Retry-After: 600` + CORS); `POST /api/v1/resume/download` verified (`201` empty/`{}`/valid, `400`/`415`, `429` on #21 with `Retry-After: 60` + CORS); Prod `/openapi/v1.json` `404` & `/health/ready` `200`; DB cleaned & restored.
 
 ## Known Issues / Pending Owner Content TODOs
 - Unverified tech-tag assignments on `multi-llm-rag-nli-verification` (`FastAPI`), `ai-virtual-companion`, and `dr-crop` — confirm or edit via Admin later.
@@ -54,8 +61,7 @@
 - Unverified learning check-ins from earlier chats: why `Admin` isn't a separate module, Outbox at-least-once/idempotency, DI lifetimes (`Scoped` vs `Singleton`), N+1 prevention via projection.
 
 ## Pending Features (Ordered)
-- **Feature 03 (NEXT):** Contact Form Write API (`POST /api/v1/contact` w/ `contact_form_enabled` server guard, validation, rate limiting `429`, `INotificationSender` port + log stub) + Resume Download tracking API (`POST /api/v1/resume/download`)
-- **Feature 04:** React 19 + TypeScript + Vite + Tailwind Frontend + Integrated `Wahid-Interactive-Source` Three.js 3D Stage (live API wiring + fallback + case studies + contact form)
+- **Feature 04 (NEXT):** React 19 + TypeScript + Vite + Tailwind Frontend + Integrated `Wahid-Interactive-Source` Three.js 3D Stage (live API wiring + fallback + case studies + contact form)
 - **Feature 05:** API Dockerfile + Full Local `docker-compose.yml` (DB + API)
 - **Feature 06:** Owner Auth (Cookie + hashed `admin_users` + CSRF + login rate limit) + `/admin` & Settings Panel
 - **Feature 07:** Microservices Lab (`Notification.Service` + `outbox_events` worker + timeout/retry/failure isolation)

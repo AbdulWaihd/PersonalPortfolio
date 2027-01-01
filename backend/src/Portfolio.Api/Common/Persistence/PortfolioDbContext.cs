@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Portfolio.Api.Modules.Contact.Domain;
 using Portfolio.Api.Modules.Portfolio.Domain;
 using Portfolio.Api.Modules.Settings.Domain;
 
@@ -17,7 +18,9 @@ public sealed class PortfolioDbContext(DbContextOptions<PortfolioDbContext> opti
     public DbSet<Experience> Experience => Set<Experience>();
     public DbSet<Education> Education => Set<Education>();
     public DbSet<Certification> Certifications => Set<Certification>();
+    public DbSet<ResumeDownload> ResumeDownloads => Set<ResumeDownload>();
     public DbSet<SiteSettings> SiteSettings => Set<SiteSettings>();
+    public DbSet<ContactInquiry> ContactInquiries => Set<ContactInquiry>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -129,3 +129,33 @@ public sealed class CertificationConfiguration : IEntityTypeConfiguration<Certif
         builder.HasIndex(c => new { c.Title, c.Issuer }).IsUnique();
     }
 }
+
+public sealed class ResumeDownloadConfiguration : IEntityTypeConfiguration<ResumeDownload>
+{
+    public void Configure(EntityTypeBuilder<ResumeDownload> builder)
+    {
+        builder.ToTable("resume_downloads");
+        builder.HasKey(r => r.Id);
+
+        builder.Property(r => r.Id)
+            .HasColumnName("id")
+            .HasDefaultValueSql("gen_random_uuid()")
+            .ValueGeneratedOnAdd();
+
+        builder.Property(r => r.ResumeVersion)
+            .HasColumnName("resume_version")
+            .HasDefaultValue(ResumeDownload.DefaultVersion)
+            .IsRequired();
+
+        builder.Property(r => r.Source)
+            .HasColumnName("source");
+
+        builder.Property(r => r.DownloadedAt)
+            .HasColumnName("downloaded_at")
+            .HasDefaultValueSql("NOW()");
+
+        builder.HasIndex(r => r.DownloadedAt)
+            .IsDescending()
+            .HasDatabaseName("idx_resume_downloads_time");
+    }
+}

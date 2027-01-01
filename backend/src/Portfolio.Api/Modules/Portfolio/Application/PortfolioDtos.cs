@@ -72,3 +72,21 @@ public sealed record ProfileDto(
     IReadOnlyList<ExperienceDto> Experience,
     IReadOnlyList<EducationDto> Education,
     IReadOnlyList<CertificationDto> Certifications);
+
+public sealed record RecordResumeDownloadRequest(
+    string? ResumeVersion = null,
+    string? Source = null);
+
+public sealed record ResumeDownloadCreatedDto(
+    Guid Id,
+    string ResumeVersion,
+    string? Source,
+    DateTimeOffset DownloadedAt);
+
+public abstract record ResumeDownloadOutcome
+{
+    private ResumeDownloadOutcome() { }
+
+    public sealed record Created(ResumeDownloadCreatedDto Download) : ResumeDownloadOutcome;
+    public sealed record ValidationFailed(IDictionary<string, string[]> Errors) : ResumeDownloadOutcome;
+}
