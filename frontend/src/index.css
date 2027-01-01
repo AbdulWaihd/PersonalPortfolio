@@ -4,6 +4,7 @@
   --purple: #5543e8;
   --purple-deep: #4338ca;
   --mint: #128d84;
+  --mint-ink: #09665f;
   --ink: #131314;
   --muted: #5d5c63;
   --surface: #f7f7fa;
@@ -71,7 +72,7 @@
   input:focus-visible,
   textarea:focus-visible,
   canvas:focus-visible {
-    outline: 3px solid #8775f5;
+    outline: 3px solid var(--purple);
     outline-offset: 3px;
   }
 }
@@ -105,8 +106,12 @@
   box-shadow: 0 8px 30px rgba(32, 27, 74, 0.04);
 }
 
+/* Let responsive Tailwind display utilities hide controls on the intended breakpoints. */
+@layer components {
+  .btn-pill { display: inline-flex; }
+}
+
 .btn-pill {
-  display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.45rem;
@@ -387,4 +392,30 @@
   .no-print {
     display: none !important;
   }
+}
+
+@media (max-width: 420px) {
+  .site-navigation {
+    width: 96%;
+    gap: 0.25rem;
+  }
+
+  .site-navigation .btn-pill {
+    padding-inline: 0.6rem;
+  }
+}
+
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+
+html.motion-reduced *,
+html.motion-reduced *::before,
+html.motion-reduced *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
 }

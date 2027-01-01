@@ -11,7 +11,7 @@ import { CHAPTERS, TopBar, type ChapterId } from './components/TopBar';
 import { WorkSection } from './components/WorkSection';
 import { usePortfolioBootstrap } from './hooks/usePortfolioBootstrap';
 import { AmbientDust } from './scene/AmbientDust';
-import { WahidStage } from './scene/WahidStage';
+import { StageSlot } from './scene/StageSlot';
 import type { WahidSceneController } from './scene/WahidSceneController';
 
 const MARQUEE_ITEMS = [
@@ -26,7 +26,12 @@ const MARQUEE_ITEMS = [
 function parseRoute(pathname: string): { kind: 'home' } | { kind: 'project'; slug: string } {
   const match = pathname.match(/^\/projects\/([^/]+)\/?$/);
   if (match) {
-    return { kind: 'project', slug: decodeURIComponent(match[1]) };
+    try {
+      return { kind: 'project', slug: decodeURIComponent(match[1]) };
+    } catch {
+      // Treat malformed links as unknown slugs instead of crashing the application.
+      return { kind: 'project', slug: match[1] };
+    }
   }
   return { kind: 'home' };
 }
@@ -45,12 +50,20 @@ export default function App() {
   const [dismissedAnnouncement, setDismissedAnnouncement] = useState<string | null>(null);
 
   const stageControllerRef = useRef<WahidSceneController | null>(null);
+  const [introRequested, setIntroRequested] = useState(false);
   const bootstrap = usePortfolioBootstrap();
 
   // Apply reduced motion class on <html>
   useEffect(() => {
     document.documentElement.classList.toggle('motion-reduced', !motionEnabled);
   }, [motionEnabled]);
+
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const update = () => setMotionEnabled(!media.matches);
+    media.addEventListener?.('change', update);
+    return () => media.removeEventListener?.('change', update);
+  }, []);
 
   // Listen to browser history back/forward
   useEffect(() => {
@@ -69,9 +82,11 @@ export default function App() {
       return;
     }
 
+    const sectionEls = CHAPTERS.map((c) => document.getElementById(c.id));
+    let frame = 0;
     const updateScroll = () => {
+      frame = 0;
       const y = window.scrollY;
-      const sectionEls = CHAPTERS.map((c) => document.getElementById(c.id));
       let phase = 0;
 
       for (let i = 0; i < 3; i++) {
@@ -90,12 +105,16 @@ export default function App() {
       setScrollPercent(Math.min(100, Math.max(0, Math.round((y / maxScroll) * 100))));
     };
 
+    const requestUpdate = () => {
+      if (!frame) frame = window.requestAnimationFrame(updateScroll);
+    };
     updateScroll();
-    window.addEventListener('scroll', updateScroll, { passive: true });
-    window.addEventListener('resize', updateScroll);
+    window.addEventListener('scroll', requestUpdate, { passive: true });
+    window.addEventListener('resize', requestUpdate);
     return () => {
-      window.removeEventListener('scroll', updateScroll);
-      window.removeEventListener('resize', updateScroll);
+      if (frame) window.cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', requestUpdate);
+      window.removeEventListener('resize', requestUpdate);
     };
   }, [motionEnabled, route.kind]);
 
@@ -114,19 +133,18 @@ export default function App() {
 
   const navigateChapter = useCallback(
     (id: ChapterId) => {
-      const scrollToTarget = () => {
-        const el = document.getElementById(id);
-        el?.scrollIntoView({ behavior: motionEnabled ? 'smooth' : 'auto', block: 'start' });
-      };
-
-      if (route.kind !== 'home') {
+      if (route.kind === 'home') {
+        window.history.replaceState({}, '', `/#${id}`);
+      } else {
         window.history.pushState({}, '', `/#${id}`);
         setRoute({ kind: 'home' });
-        window.setTimeout(scrollToTarget, 60);
-      } else {
-        window.history.replaceState({}, '', `/#${id}`);
-        scrollToTarget();
       }
+      // Focus after the menu closes and the home route is visible.
+      window.requestAnimationFrame(() => {
+        const section = document.getElementById(id);
+        section?.focus({ preventScroll: true });
+        section?.scrollIntoView({ behavior: motionEnabled ? 'smooth' : 'auto', block: 'start' });
+      });
     },
     [motionEnabled, route.kind],
   );
@@ -162,6 +180,12 @@ export default function App() {
 
   return (
     <div className="relative min-h-[100svh]">
+      <a
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-white focus:p-3"
+        href={route.kind === 'project' ? '#case-study' : '#portfolio'}
+      >
+        Skip to content
+      </a>
       <AmbientDust motionEnabled={motionEnabled} />
 
       <TopBar
@@ -223,6 +247,8 @@ export default function App() {
 
       {/* Keep home mounted while viewing a case study so the single persistent Three.js stage never unmounts (ADR-003). */}
       <main
+        id="portfolio"
+        tabIndex={-1}
         className={
           route.kind === 'project' ? 'hidden' : 'mx-auto w-[min(90%,1240px)]'
         }
@@ -230,6 +256,7 @@ export default function App() {
       >
           {/* Chapter 01: Intro */}
           <section
+            tabIndex={-1}
             id="intro"
             className="flex min-h-[100svh] scroll-mt-20 flex-col justify-center pt-28 pb-6 lg:py-24"
           >
@@ -275,10 +302,10 @@ export default function App() {
                 </button>
               </div>
 
-              <div className="ticker" aria-label="Core stack marquee">
+              <div className="ticker" role="group" aria-label="Core stack">
                 <div className="reel">
                   {[...MARQUEE_ITEMS, ...MARQUEE_ITEMS].map((item, idx) => (
-                    <span key={`${item}-${idx}`} className="reel-item">
+                    <span key={`${item}-${idx}`} aria-hidden={idx >= MARQUEE_ITEMS.length} className="reel-item">
                       {item}
                     </span>
                   ))}
@@ -288,13 +315,18 @@ export default function App() {
 
             {/* Single persistent Three.js 0.180 stage placed inline after Hero on mobile and fixed right-column on desktop */}
             <div className="lg:contents">
-              <WahidStage
+              <StageSlot
+                requested={introRequested}
                 phase={scrollPhase}
                 motionEnabled={motionEnabled}
                 paused={paletteOpen || resumeOpen || route.kind === 'project'}
                 docked={route.kind === 'project'}
                 onControllerReady={(ctrl) => {
                   stageControllerRef.current = ctrl;
+                  if (ctrl && introRequested) {
+                    setIntroRequested(false);
+                    ctrl.trigger(0);
+                  }
                 }}
               />
             </div>
@@ -345,7 +377,10 @@ export default function App() {
         onOpenProject={openProject}
         onToggleMotion={() => setMotionEnabled((prev) => !prev)}
         onOpenResume={() => openResume('palette')}
-        onPlayIntro={() => stageControllerRef.current?.trigger(0)}
+        onPlayIntro={() => {
+          if (stageControllerRef.current) stageControllerRef.current.trigger(0);
+          else setIntroRequested(true);
+        }}
       />
 
       <ResumeModal

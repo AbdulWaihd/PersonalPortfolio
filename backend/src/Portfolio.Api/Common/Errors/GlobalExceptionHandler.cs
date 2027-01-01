@@ -29,6 +29,10 @@ public sealed class GlobalExceptionHandler(
 
         var (statusCode, title, type) = exception switch
         {
+            BadHttpRequestException { StatusCode: StatusCodes.Status413PayloadTooLarge } => (
+                StatusCodes.Status413PayloadTooLarge,
+                "Request body too large",
+                "https://tools.ietf.org/html/rfc9110#section-15.5.14"),
             BadHttpRequestException => (
                 StatusCodes.Status400BadRequest,
                 "Bad request",
@@ -50,9 +54,10 @@ public sealed class GlobalExceptionHandler(
             Type = type,
             Title = title,
             Status = statusCode,
-            Detail = statusCode == StatusCodes.Status500InternalServerError && !environment.IsDevelopment()
-                ? "The server encountered an unexpected error. Please retry later."
-                : exception.Message,
+            Detail = environment.IsDevelopment() ? exception.Message :
+                statusCode == StatusCodes.Status500InternalServerError
+                    ? "The server encountered an unexpected error. Please retry later."
+                    : title,
             Instance = httpContext.Request.Path
         };
         problemDetails.Extensions["traceId"] = traceId;

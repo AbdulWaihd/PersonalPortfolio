@@ -1,4 +1,4 @@
-import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { Component, type ReactNode } from 'react';
 
 interface Props {
   children: ReactNode;
@@ -14,10 +14,6 @@ export class SceneErrorBoundary extends Component<Props, State> {
 
   static getDerivedStateFromError(): State {
     return { hasError: true };
-  }
-
-  componentDidCatch(_error: Error, _info: ErrorInfo): void {
-    // Intentionally keep portfolio content functional if 3D stage throws.
   }
 
   render(): ReactNode {

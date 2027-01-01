@@ -8,6 +8,7 @@ import {
 } from './greetingClip';
 import { createAssetRegistry, type SceneAssetRegistry } from './materials';
 import { buildWahidRig, type WahidRig } from './models';
+import { renderSize } from './renderSize';
 import { SoftwareRasterizer } from './softwareRasterizer';
 
 const PI = Math.PI;
@@ -111,7 +112,7 @@ export class WahidSceneController {
   private readonly camera: PerspectiveCamera;
   private readonly root: Group;
   private readonly raycaster = new Raycaster();
-  private readonly narrowQuery = window.matchMedia('(max-width:810px),(max-aspect-ratio:5/6)');
+  private readonly narrowQuery = window.matchMedia('(max-width:1023px),(max-aspect-ratio:5/6)');
   private readonly camZ = 10;
 
   private renderer: WebGLRenderer | null = null;
@@ -165,6 +166,8 @@ export class WahidSceneController {
   private activeToast: string | null = null;
 
   private lastEmittedKey = '';
+  private inView = true;
+  private readonly visibilityObserver: IntersectionObserver | null;
   private readonly resizeObserver: ResizeObserver | null;
 
   constructor(options: WahidSceneOptions) {
@@ -191,6 +194,13 @@ export class WahidSceneController {
       this.resizeObserver = null;
     }
 
+    this.visibilityObserver = typeof IntersectionObserver === 'undefined' ? null :
+      new IntersectionObserver(([entry]) => {
+        this.inView = entry.isIntersecting;
+        if (this.inView) this.invalidate();
+      });
+    this.visibilityObserver?.observe(this.canvas);
+
     // Integration hook preserved from Wahid-Interactive-Source README for future .NET voice replies.
     window.kineticVoice = Object.freeze({
       intro: () => this.say(GREETING_CLIP),
@@ -202,7 +212,6 @@ export class WahidSceneController {
     });
 
     this.emitState(true);
-    this.rafId = window.requestAnimationFrame(this.paint);
   }
 
   private initRenderer(allowWebGL: boolean): void {
@@ -241,7 +250,7 @@ export class WahidSceneController {
     this.assets = createAssetRegistry(this.renderer !== null);
     this.rig = buildWahidRig(this.assets);
     this.root.add(...this.rig.models);
-    this.dirty = true;
+    this.invalidate();
   }
 
   private teardownRig(): void {
@@ -260,30 +269,30 @@ export class WahidSceneController {
 
   public setMotionEnabled(enabled: boolean): void {
     this.motionEnabled = enabled;
-    this.dirty = true;
+    this.invalidate();
   }
 
   public setPhase(phase: number): void {
     const next = clamp(phase, 0, 3);
     if (this.phase === next) return;
     this.phase = next;
-    this.dirty = true;
+    this.invalidate();
   }
 
   public setPaused(paused: boolean): void {
     this.paused = paused;
     if (paused) this.stopVoice();
-    else this.dirty = true;
+    else this.invalidate();
   }
 
   public zoomIn(): void {
     this.zoom = min(1.47, this.zoom + 0.116);
-    this.dirty = true;
+    this.invalidate();
   }
 
   public zoomOut(): void {
     this.zoom = max(0.61, this.zoom - 0.116);
-    this.dirty = true;
+    this.invalidate();
   }
 
   public resetView(): void {
@@ -295,7 +304,7 @@ export class WahidSceneController {
       this.angle = 0;
       this.pitch = 0;
     }
-    this.dirty = true;
+    this.invalidate();
   }
 
   public trigger(index: number): void {
@@ -308,7 +317,7 @@ export class WahidSceneController {
     const now = performance.now() / 1000;
     if (now - this.startAt[index] < PROP_DURATIONS[index]) return;
     this.startAt[index] = now;
-    this.dirty = true;
+    this.invalidate();
     this.showToast(INTERACTIVE_TARGETS[index].toast);
   }
 
@@ -322,7 +331,7 @@ export class WahidSceneController {
     this.playhead = -1;
     this.caption = '';
     this.progressPercent = 0;
-    this.dirty = true;
+    this.invalidate();
     this.emitState(true);
   }
 
@@ -381,7 +390,7 @@ export class WahidSceneController {
     this.audio.currentTime = 0;
     this.emitState(true);
     void this.audio.play().catch(handleError);
-    this.dirty = true;
+    this.invalidate();
   }
 
   private emitState(force = false): void {
@@ -404,9 +413,9 @@ export class WahidSceneController {
     const ch = this.canvas.clientHeight;
     if (!cw || !ch) return;
 
-    const ratio = min(2.0, Math.sqrt(1450000 / max(1, cw * ch)));
-    const nextW = Math.max(1, Math.round(cw * ratio));
-    const nextH = Math.max(1, Math.round(ch * ratio));
+    const { width: nextW, height: nextH } = renderSize(
+      cw, ch, window.devicePixelRatio, this.narrowQuery.matches, this.software !== null,
+    );
     if (nextW === this.width && nextH === this.height && !this.dirty) return;
 
     this.width = nextW;
@@ -420,7 +429,7 @@ export class WahidSceneController {
     }
     this.camera.aspect = nextW / nextH;
     this.origin = nextH * 0.5;
-    this.dirty = true;
+    this.invalidate();
   };
 
   private pick(clientX: number, clientY: number): number {
@@ -653,15 +662,29 @@ export class WahidSceneController {
     this.root.rotation.set(this.pitch, this.angle, 0, 'XYZ');
   }
 
-  private paint = (time: number): void => {
-    if (this.disposed) return;
-    this.rafId = window.requestAnimationFrame(this.paint);
+  private invalidate(): void {
+    this.dirty = true;
+    this.scheduleFrame();
+  }
 
-    if (document.hidden || this.paused || !this.width || !this.height || !this.rig) return;
+  private scheduleFrame(): void {
+    if (this.rafId === null && !this.disposed && !this.paused && this.rendererMode !== 'fallback'
+      && !document.hidden && (this.inView || this.talking)) {
+      this.rafId = window.requestAnimationFrame(this.paint);
+    }
+  }
+
+  private paint = (time: number): void => {
+    this.rafId = null;
+    if (this.disposed || this.paused || document.hidden || !this.rig || !this.width || !this.height
+      || this.rendererMode === 'fallback' || (!this.inView && !this.talking)) return;
 
     const dt = min(0.065, max(0, (time - this.lastTime) / 1000));
     const now = time / 1000;
-    if (!this.dirty && dt < (this.renderer ? 0.014 : 0.031)) return;
+    if (!this.dirty && dt < (this.renderer ? 0.014 : 0.031)) {
+      this.scheduleFrame();
+      return;
+    }
 
     if (
       !this.motionEnabled &&
@@ -675,10 +698,7 @@ export class WahidSceneController {
       return;
     }
 
-    if (!this.dirty && this.narrowQuery.matches && window.scrollY > window.innerHeight * 1.7) {
-      return;
-    }
-
+    this.scheduleFrame();
     this.dirty = false;
     this.lastTime = time;
     if (this.motionEnabled) this.clock += dt;
@@ -733,7 +753,7 @@ export class WahidSceneController {
       const i = this.pick(e.clientX, e.clientY);
       if (i !== this.hovering) {
         this.hovering = i;
-        this.dirty = true;
+        this.invalidate();
         this.canvas.style.cursor = i >= 0 ? 'pointer' : 'grab';
         this.canvas.title = i >= 0 ? INTERACTIVE_TARGETS[i].label : 'Drag to rotate';
       }
@@ -750,7 +770,7 @@ export class WahidSceneController {
     if (this.talking) this.stopVoice();
     this.targetAngle = this.drag.baseTarget + (e.clientX - this.drag.startX) * 0.011;
     this.targetPitch = clamp(this.drag.baseTilt + (e.clientY - this.drag.startY) * 0.009, -1.32, 1.32);
-    this.dirty = true;
+    this.invalidate();
   };
 
   private handlePointerUp = (e: PointerEvent): void => {
@@ -768,7 +788,7 @@ export class WahidSceneController {
 
   private handlePointerLeave = (): void => {
     this.hovering = -1;
-    this.dirty = true;
+    this.invalidate();
   };
 
   private handleCanvasKeyDown = (e: KeyboardEvent): void => {
@@ -781,11 +801,11 @@ export class WahidSceneController {
     if (e.key === 'ArrowUp') this.targetPitch = max(-1.3, this.targetPitch - 0.22);
     if (e.key === 'Enter' || e.key === ' ') this.trigger(0);
     if (e.key === 'Escape') this.resetView();
-    this.dirty = true;
+    this.invalidate();
   };
 
   private handleWindowKeyDown = (e: KeyboardEvent): void => {
-    if (this.paused) return;
+    if (this.paused || this.rendererMode === 'fallback' || e.ctrlKey || e.metaKey || e.altKey) return;
     const target = e.target as HTMLElement | null;
     if (target && (target.matches('input, textarea, select') || target.isContentEditable)) return;
     if (e.key === 'Escape') this.stopVoice();
@@ -794,11 +814,12 @@ export class WahidSceneController {
 
   private handleVisibilityChange = (): void => {
     if (document.hidden) this.stopVoice();
-    else this.dirty = true;
+    else this.invalidate();
   };
 
   private handleContextLost = (e: Event): void => {
     e.preventDefault();
+    this.stopVoice();
     this.rendererMode = 'fallback';
     this.emitState(true);
   };
@@ -837,6 +858,7 @@ export class WahidSceneController {
     this.audio.onerror = null;
 
     this.resizeObserver?.disconnect();
+    this.visibilityObserver?.disconnect();
     this.canvas.removeEventListener('pointerdown', this.handlePointerDown);
     this.canvas.removeEventListener('pointerup', this.handlePointerUp);
     this.canvas.removeEventListener('pointercancel', this.handlePointerCancel);
