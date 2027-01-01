@@ -5,6 +5,9 @@ using Portfolio.Api.Common.Errors;
 using Portfolio.Api.Common.Health;
 using Portfolio.Api.Common.Http;
 using Portfolio.Api.Common.Persistence;
+using Portfolio.Api.Modules.Auth.Application;
+using Portfolio.Api.Modules.Auth.Endpoints;
+using Portfolio.Api.Modules.Auth.Infrastructure;
 using Portfolio.Api.Modules.Contact.Application;
 using Portfolio.Api.Modules.Contact.Endpoints;
 using Portfolio.Api.Modules.Contact.Infrastructure;
@@ -41,6 +44,7 @@ builder.Services.AddDbContext<PortfolioDbContext>(options =>
 builder.Services.AddScoped<IPortfolioQueries, PortfolioQueryService>();
 builder.Services.AddScoped<IPortfolioCommands, PortfolioCommandService>();
 builder.Services.AddScoped<ISettingsQueries, SettingsQueryService>();
+builder.Services.AddScoped<SettingsCommandService>();
 builder.Services.AddScoped<IContactService, ContactService>();
 builder.Services.AddSingleton<INotificationSender, LogNotificationSender>();
 
@@ -55,6 +59,7 @@ builder.Services.AddPortfolioCors(builder.Configuration, builder.Environment);
 
 // Sliding-window rate limiting policies (returns 429 ProblemDetails with Retry-After).
 builder.Services.AddPortfolioRateLimiting();
+builder.Services.AddOwnerAuth(builder.Environment);
 
 // OpenAPI document generation (exposed only in Development).
 builder.Services.AddOpenApi();
@@ -71,8 +76,26 @@ app.UseStatusCodePages();
 // 3. CORS before rate limiting & endpoints so preflight OPTIONS, 429, and errors carry CORS headers.
 app.UseCors(CorsExtensions.PolicyName);
 
+// Keep owner API responses out of browser and proxy caches, including early rejections.
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments("/api/v1/auth") ||
+        context.Request.Path.StartsWithSegments("/api/v1/admin"))
+    {
+        context.Response.OnStarting(() =>
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            return Task.CompletedTask;
+        });
+    }
+
+    await next(context);
+});
+
 // 4. Rate limiting before endpoints so abusive requests are rejected without hitting handlers or DB.
 app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
 
 // 5. OpenAPI JSON spec in Development only (/openapi/v1.json).
 if (app.Environment.IsDevelopment())
@@ -85,5 +108,15 @@ app.MapHealthEndpoints();
 app.MapSettingsEndpoints();
 app.MapPortfolioEndpoints();
 app.MapContactEndpoints();
+app.MapOwnerAuthEndpoints();
+
+await using (var scope = app.Services.CreateAsyncScope())
+{
+    var ownerAuth = scope.ServiceProvider.GetRequiredService<OwnerAuthService>();
+    await ownerAuth.BootstrapAsync(
+        builder.Configuration["ADMIN_EMAIL"],
+        builder.Configuration["ADMIN_BOOTSTRAP_PASSWORD"],
+        app.Lifetime.ApplicationStopping);
+}
 
 app.Run();
