@@ -100,3 +100,6 @@ app.MapPost("/internal/v1/notifications", (
 app.Run();
 
 internal sealed record NotificationRequest(Guid EventId, string EventType, DateTimeOffset OccurredAt, string Summary);
+
+// Expose this assembly's entry point to WebApplicationFactory.
+public partial class Program;

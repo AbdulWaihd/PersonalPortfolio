@@ -48,21 +48,7 @@ public sealed class ContactOutboxProcessor(
             result = new NotificationResult("invalid payload");
         }
 
-        var now = DateTimeOffset.UtcNow;
-        if (result.Failure is null)
-        {
-            entry.Status = OutboxEvent.Processed;
-            entry.ProcessedAt = now;
-        }
-        else if (entry.Attempts >= MaxAttempts || !result.CanRetry)
-        {
-            entry.Status = OutboxEvent.Failed;
-        }
-        else
-        {
-            entry.Status = OutboxEvent.Pending;
-            entry.NextRetryAt = now.AddSeconds(5 * Math.Pow(2, entry.Attempts - 1));
-        }
+        ApplyResult(entry, result, DateTimeOffset.UtcNow);
 
         try
         {
@@ -86,6 +72,24 @@ public sealed class ContactOutboxProcessor(
             entry.Status, entry.Id, correlationId, entry.Attempts, result.Failure,
             entry.Status == OutboxEvent.Pending ? entry.NextRetryAt : null);
         return true;
+    }
+
+    internal static void ApplyResult(OutboxEvent entry, NotificationResult result, DateTimeOffset now)
+    {
+        if (result.Failure is null)
+        {
+            entry.Status = OutboxEvent.Processed;
+            entry.ProcessedAt = now;
+        }
+        else if (entry.Attempts >= MaxAttempts || !result.CanRetry)
+        {
+            entry.Status = OutboxEvent.Failed;
+        }
+        else
+        {
+            entry.Status = OutboxEvent.Pending;
+            entry.NextRetryAt = now.AddSeconds(5 * Math.Pow(2, entry.Attempts - 1));
+        }
     }
 
     private async Task<OutboxEvent?> ClaimAsync(CancellationToken cancellationToken)
