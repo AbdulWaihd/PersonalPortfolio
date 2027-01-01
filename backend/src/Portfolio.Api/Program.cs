@@ -102,6 +102,7 @@ app.Use(async (context, next) =>
 });
 
 // 4. Apply response protections and reject oversized or excess requests before binding.
+app.UsePagesProxy();
 app.UseApiSecurity();
 app.UseRateLimiter();
 app.UseAuthentication();

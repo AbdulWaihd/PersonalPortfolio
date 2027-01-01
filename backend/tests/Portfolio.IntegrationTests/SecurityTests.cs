@@ -65,4 +65,21 @@ public sealed class SecurityTests(PostgresFixture postgres) : DatabaseTest(postg
             await Problem(response, n <= 5 ? 400 : 429);
         }
     }
+
+    [Fact]
+    public async Task Only_authenticated_edge_requests_supply_the_client_partition()
+    {
+        var key = Guid.NewGuid().ToString("N");
+        await using var api = new ApiFactory(Connection, proxyKey: key);
+        using var client = api.Client();
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/health/ready")).StatusCode);
+        client.DefaultRequestHeaders.Add("X-Portfolio-Client", "192.0.2.1");
+        await Problem(await client.GetAsync("/api/v1/projects"), 403);
+        client.DefaultRequestHeaders.Add("X-Portfolio-Proxy", key);
+        for (var i = 0; i < 6; i++)
+            await Problem(await client.PostAsJsonAsync("/api/v1/contact", new { }), i == 5 ? 429 : 400);
+        client.DefaultRequestHeaders.Remove("X-Portfolio-Client");
+        client.DefaultRequestHeaders.Add("X-Portfolio-Client", "192.0.2.2");
+        await Problem(await client.PostAsJsonAsync("/api/v1/contact", new { }), 400);
+    }
 }

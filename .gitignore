@@ -43,3 +43,7 @@ tmp/
 *.trx
 *.coverage
 *.cobertura.xml
+.wrangler/
+.dev.vars
+.dev.vars.*
+.neon
