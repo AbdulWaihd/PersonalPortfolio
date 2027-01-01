@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Portfolio.Api.Common.Outbox;
 using Portfolio.Api.Modules.Auth.Domain;
 using Portfolio.Api.Modules.Contact.Domain;
 using Portfolio.Api.Modules.Portfolio.Domain;
@@ -22,6 +23,7 @@ public sealed class PortfolioDbContext(DbContextOptions<PortfolioDbContext> opti
     public DbSet<ResumeDownload> ResumeDownloads => Set<ResumeDownload>();
     public DbSet<SiteSettings> SiteSettings => Set<SiteSettings>();
     public DbSet<ContactInquiry> ContactInquiries => Set<ContactInquiry>();
+    public DbSet<OutboxEvent> OutboxEvents => Set<OutboxEvent>();
     public DbSet<AdminUser> AdminUsers => Set<AdminUser>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

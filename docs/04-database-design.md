@@ -129,7 +129,8 @@ erDiagram
 - `projects(is_published, is_featured, display_order)` — composite index matching public list query.
 - `project_technologies(technology_id)` — **critical!** The composite PK `(project_id, technology_id)` indexes lookups by `project_id`, *not* filtering by `technology_id` alone.
 - `contact_inquiries(status, created_at DESC)` — fast Admin inbox sorting.
-- `outbox_events(status, next_retry_at)` — partial index `WHERE status IN ('pending','failed')` for worker polling (Milestone 3).
+- `outbox_events(status, next_retry_at)` supports pending and failed event lookups.
+- `outbox_events(next_retry_at, id)` covers pending work and expired processing leases in the order the Feature 07 worker claims them. Processed history and terminal failures stay outside this partial index.
 
 ## 4. Workflow Rule
 We write **raw SQL schema + seed + practice queries** (`JOIN`, `GROUP BY`, `HAVING`, subqueries, transactions, `EXPLAIN ANALYZE`) inside `/sql/` **before** generating EF Core migrations, and then inspect the exact SQL EF Core generates.

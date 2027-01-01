@@ -1,24 +1,27 @@
 namespace Portfolio.Api.Modules.Contact.Application;
 
-/// <summary>
-/// Redacted domain event payload for contact inquiry notifications.
-/// Intentionally omits sender name, email, and message body to avoid leaking PII into logs.
-/// </summary>
+// A host running the log adapter must never acknowledge pending HTTP notifications.
+public sealed record NotificationChannel(string Name);
+
+// Private outbox metadata. Neither the inquiry ID nor the sender's details go on the wire.
+internal sealed record ContactEventData(Guid InquiryId, Guid CorrelationId, string Channel);
+
 public sealed record ContactNotificationEvent(
     Guid EventId,
     string EventType,
     DateTimeOffset OccurredAt,
-    Guid InquiryId,
-    int MessageLength);
+    string Summary);
 
-/// <summary>
-/// Outbound notification port (DIP / Strategy / OCP).
-/// Feature 03 registers LogNotificationSender; Feature 07 swaps in an HTTP/outbox adapter
-/// for Notification.Service without modifying ContactService.
-/// </summary>
+public sealed record NotificationResult(string? Failure, bool CanRetry = false)
+{
+    public static readonly NotificationResult Delivered = new(Failure: null);
+}
+
+/// <summary>One attempt. The outbox owns retry scheduling for every adapter.</summary>
 public interface INotificationSender
 {
-    Task SendContactInquiryAlertAsync(
+    Task<NotificationResult> SendContactInquiryAlertAsync(
         ContactNotificationEvent notification,
+        Guid correlationId,
         CancellationToken cancellationToken);
 }
