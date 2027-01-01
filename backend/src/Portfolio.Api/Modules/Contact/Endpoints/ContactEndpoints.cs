@@ -26,10 +26,20 @@ public static class ContactEndpoints
 
     private static async Task<Results<Created<ContactInquiryCreatedDto>, ValidationProblem, ProblemHttpResult>> SubmitContactAsync(
         SubmitContactRequest request,
+        HttpContext context,
         IContactService contactService,
         CancellationToken cancellationToken)
     {
-        var outcome = await contactService.SubmitInquiryAsync(request, cancellationToken);
+        // Only accept UUIDs from public clients. Never copy arbitrary input into logs or the outbox.
+        const string header = "X-Correlation-Id";
+        if (!Guid.TryParseExact(context.Request.Headers[header].ToString(), "D", out var correlationId) ||
+            correlationId == Guid.Empty)
+        {
+            correlationId = Guid.NewGuid();
+        }
+        context.Response.Headers[header] = correlationId.ToString();
+
+        var outcome = await contactService.SubmitInquiryAsync(request, correlationId, cancellationToken);
 
         return outcome switch
         {

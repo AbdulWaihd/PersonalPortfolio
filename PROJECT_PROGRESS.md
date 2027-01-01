@@ -2,7 +2,7 @@
 
 - **Last Updated:** 2027-01-02
 - **Current Phase:** Feature-Based Implementation (Accelerated Strategy — 1 Feature / Chat)
-- **Current Branch:** `feature-06` (branched from `Development` at `9474298`, the merge of PR #5)
+- **Current Branch:** `feature-07` (branched from `Development` at `4b12aef`, the merge of PR #6)
 - **Git Identity:** Local-only `Sheikh Abdul Wahid <sheikhwahid2002@gmail.com>` (company `codestrix.in` untouched; `origin` remote configured)
 - **Git Workflow Preference:** After each completed & verified feature, stage, commit (verifying no secrets/.env), and push the active feature branch to `origin` automatically.
 
@@ -40,10 +40,16 @@
   - The thin `Auth` module bootstraps a single owner into the existing `admin_users` table and verifies the salted PBKDF2 hash with ASP.NET Core's password hasher. Login issues an eight-hour, host-only session cookie and is limited to five attempts per minute per IP.
   - ASP.NET Core antiforgery protects login, logout and settings writes. Owner settings reads and writes require the owner session and use `Cache-Control: no-store`.
   - The `/admin` route edits the contact form flag, maintenance banner, availability and announcement. The `Settings` module writes changes to PostgreSQL, where the public settings and contact endpoints read them.
+- **Feature 07 — Microservices Lab & Transactional Outbox**
+  - Contact, Settings, Portfolio and Auth remain modules of one API under ADR-001. A successful contact submission commits the inquiry and a `ContactInquiryCreated` row in `outbox_events` in one EF Core save. The `201` receipt confirms that transaction. Notification delivery happens later.
+  - `ContactOutboxWorker` creates a DI scope for each poll. The processor reserves an attempt with `FOR UPDATE SKIP LOCKED`, releases the database lock before HTTP and guards the completion update with EF concurrency tokens. A crashed worker leaves a recoverable 30-second lease.
+  - DI selects an HTTP or standalone log adapter behind `INotificationSender`. Each worker claims only its own channel. The HTTP adapter uses a three-second timeout and disables redirects. The internal API key comes from the environment and the receiver checks it before binding JSON.
+  - The separate ASP.NET Core 10 `Notification.Service` accepts `POST /internal/v1/notifications` on the private Compose network. It stores a unique event ID and timestamp in its own SQLite volume. First delivery and duplicates return `204`. This lab simulates an alert with a durable receipt and structured log. No email or Telegram message is sent.
+  - The outbox contains IDs and the channel. The HTTP body contains the event ID, type, UTC time and a fixed summary. The correlation ID travels in a header. The [Contact module guide](backend/src/Portfolio.Api/Modules/Contact/README.md) explains the transaction, eventual consistency, at-least-once delivery, idempotency, DI lifetimes and SOLID tradeoffs.
 
 ## Running the Local Stack
 
-Copy `.env.example` to `.env` if you need a local configuration, and set the local PostgreSQL credentials. Keep the existing credentials if reusing an initialized `pg_data` volume. Run these commands from the repository root.
+Copy `.env.example` to `.env` if you need a local configuration. Set the PostgreSQL credentials and a unique `INTERNAL_API_KEY` in the ignored root `.env`. Generate a new key with `openssl rand -hex 32` if needed. Keep the existing database credentials when reusing an initialized `pg_data` volume. Run these commands from the repository root.
 
 ```sh
 docker compose up --build --wait
@@ -59,7 +65,54 @@ For a volume initialized before the schema and seed were installed, apply those 
 docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /docker-entrypoint-initdb.d/01_schema.sql -f /docker-entrypoint-initdb.d/02_seed.sql'
 ```
 
-To use `dotnet run` on the default host port, run `docker compose stop api` and leave PostgreSQL running. The host API uses `DATABASE_URL` (or `ConnectionStrings__DefaultConnection`), so match the host DB port and credentials in your local configuration.
+For an existing Feature 01–06 database, add the polling index once to keep completed rows out of the worker's scan. Fresh volumes include it automatically.
+
+```sh
+docker compose exec -T db sh -c 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
+CREATE INDEX IF NOT EXISTS idx_outbox_events_due
+    ON outbox_events (next_retry_at, id)
+    WHERE status IN ('pending', 'processing');
+SQL
+```
+
+To run the standalone API on the host, leave PostgreSQL running, run `docker compose stop api`, then `NOTIFICATION_SERVICE_URL='' dotnet run --project backend/src/Portfolio.Api`. Match `DATABASE_URL` or `ConnectionStrings__DefaultConnection` to the host database port and credentials. The empty URL selects the log adapter, even if an older `.env` includes the Compose-only hostname. Restart the Compose API to resume outstanding HTTP work.
+
+### Notification lab
+
+Compose defaults to `http://notification-service:8080`. The receiver has no published host port and no portfolio database credentials. Both services expose liveness and readiness. API readiness depends on PostgreSQL. Receiver readiness checks its receipt store. To inspect delivery, submit the contact form through the existing frontend and then run the following commands.
+
+```sh
+docker compose ps
+docker compose exec -T api curl -fsS http://notification-service:8080/health/ready
+docker compose logs --tail=50 api notification-service
+docker compose exec -T db sh -c 'psql -X -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
+SELECT id, payload->>'correlationId' AS correlation_id, payload->>'channel' AS channel,
+       status, attempts, next_retry_at, processed_at
+FROM outbox_events WHERE event_type = 'ContactInquiryCreated'
+ORDER BY created_at DESC LIMIT 10;
+SQL
+```
+
+For a local outage exercise, run `docker compose stop notification-service`, submit a test inquiry and run `docker compose start notification-service`. The contact endpoint should still return `201`. Use the response's `X-Correlation-Id` to follow the same event across both sets of logs. `next_retry_at` is the due time while pending and the lease deadline while processing. It has no scheduling effect for finished rows.
+
+Connection failures, timeouts, HTTP 408, 429 and 5xx retry after 5 and 10 seconds, plus up to two seconds of idle polling. Three attempts exhaust the budget. Invalid payloads and permanent HTTP errors such as `401` stop immediately. The database retains status and attempts. Look up the failure category in the API log using the event ID.
+
+**Recovery.** Fix the cause first. For a key mismatch, make sure both containers receive the same private key and run `docker compose up -d --wait api notification-service`. To replay one failed event, run the following in an interactive shell. Reusing the event ID protects against a lost acknowledgment.
+
+```sh
+docker compose exec db sh -c 'psql -X -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+```
+
+```sql
+\prompt 'Failed event UUID to retry? ' event_id
+UPDATE outbox_events
+SET status = 'pending', attempts = 0, next_retry_at = now()
+WHERE id = :'event_id'::uuid AND event_type = 'ContactInquiryCreated'
+  AND status = 'failed' AND processed_at IS NULL
+RETURNING id, status;
+```
+
+Check that exactly one row was returned, then recheck its status after the next poll. Preserve both `pg_data` and `notification_receipts` across restarts. Removing these volumes deletes portfolio data and deduplication history.
 
 ### Owner sign-in
 
@@ -74,7 +127,7 @@ Run `npm run dev` from `frontend/`. Open `/admin` at the `http://localhost` URL 
 - `docs/04-database-design.md` — ER diagram, constraints, indexes, nullable date honesty note
 - `docs/05-api-contract.md` — `/api/v1` public/auth/admin/internal microservice contract + `ProblemDetails`
 - `docs/06-ui-ux-design.md` — Locked **Direction D v3 + Real Three.js 3D source (`Wahid-Interactive-Source.zip`)**
-- `backend/Dockerfile`, `.dockerignore`, `docker-compose.yml` — .NET 10 API and PostgreSQL 16 Alpine with persistent `pg_data`, first-run SQL initialization, and health checks
+- `backend/Dockerfile`, `backend/src/Notification.Service/Dockerfile`, `.dockerignore`, `docker-compose.yml` — .NET 10 API, notification lab, PostgreSQL 16 Alpine, persistent volumes and health checks
 - `sql/01_schema.sql`, `sql/02_seed.sql`, `sql/03_queries.sql` — Verified DB layer
 - `global.json`, `backend/Portfolio.sln`, `backend/src/Portfolio.Api/` — Verified ASP.NET Core 10 Modular Monolith API
 - `frontend/` — React 19 + TS + Vite + Tailwind CSS v4 + integrated Three.js `0.180` stage (`src/scene/`, `src/lib/`, `src/hooks/`, `src/components/`, `public/audio/intro.mp3`)
@@ -99,15 +152,28 @@ Run `npm run dev` from `frontend/`. Open `/admin` at the `http://localhost` URL 
 - Feature 06 checks passed with `dotnet build backend/Portfolio.sln`, `npm run build`, and `docker compose up --build --wait` against the existing volume. PostgreSQL contained one owner with a salted hash and recorded the last login. Restarting with a different bootstrap email preserved the original owner. The Production HTTPS check verified the cookie flags and a `429` with `Retry-After` on the sixth login attempt.
 - Chrome through the default Vite proxy verified the signed-out guard, sign-in, session reload, rejection of missing and stale CSRF tokens, settings persistence, public announcements and maintenance banners, contact blocking, and sign-out. The settings values were restored after verification.
 
+### Feature 07 verification
+
+| Check | Observed result |
+| --- | --- |
+| Build and startup | `dotnet build backend/Portfolio.sln -c Release -warnaserror` passed with 0 errors and 0 warnings. Frontend `npm run typecheck` and `npm run build` passed. `docker compose up --build --wait` brought all three services to healthy on both isolated and existing volumes. |
+| Transaction and delivery | A valid contact returned `201`. Direct PostgreSQL reads linked the inquiry to its event by ID and timestamp. The worker recorded `processed`, one attempt and a non-null `processed_at`. A forced outbox constraint failure left both row counts unchanged. |
+| Internal contract | Missing, incorrect and repeated key headers returned `401`. Missing correlation ID, invalid JSON and an empty event ID returned `400`. Eight concurrent deliveries of one event and another after receiver recreation all returned `204`. A direct SQLite query found one receipt. Captured logs contained no test contact details, summary or secrets. |
+| Failure isolation | With the receiver stopped, contact returned `201` and API readiness stayed healthy. Pending work survived API recreation and completed on attempt two. A paused receiver produced three roughly three-second timeouts, 5- and 10-second backoffs, then `failed`. Replay processed the same event ID. A worker using the wrong key stopped on `401` after one attempt. |
+| Recovery and concurrency | Two API containers claimed different rows concurrently. All 40 further events completed on the first attempt. Expired leases recovered, stale completion was rejected and an expired third claim never issued a fourth POST. Graceful shutdown saved a timed-out retry. A pending replay survived a PostgreSQL restart. |
+| Regression | Public reads and filters, contact validation and disabled form, resume tracking, auth cookies, CSRF, settings update and restore, sign-out, CORS and Development-only OpenAPI passed. Login and contact returned `429` on request six, resume on request 21, all with `Retry-After`. With PostgreSQL down, liveness was `200` and readiness was `503`, then readiness recovered. Standalone log mode left HTTP work pending. |
+| Database and cleanup | `EXPLAIN ANALYZE` used `idx_outbox_events_due` with 10,000 processed rows inside a rolled-back transaction. Removed the isolated test stack and both test volumes. Applied the index to the existing local database and confirmed unchanged counts for inquiries, events, owners and downloads. |
+| Secret scan | Gitleaks found no leaks in the staged diff or full staged files. A separate comparison found no local or test credentials in the staged content. |
+
 ## Known Issues / Pending Owner Content TODOs
 - Unverified tech-tag assignments on `multi-llm-rag-nli-verification` (`FastAPI`), `ai-virtual-companion`, and `dr-crop` — confirm or edit via Admin later.
 - Missing real data left `NULL`/`TODO`: company name & dates for internship, degree dates, GitHub/live demo URLs, resume PDF, certifications, public links.
 - `Wahid-Interactive-Source` integrated cleanly into `frontend/src/scene/` and `frontend/public/audio/intro.mp3` (original zip remains safely outside repo in scratch/Downloads; never committed).
 - Manual visual and interactive review of the Feature 04 Three.js scene is pending.
-- Unverified learning check-ins from earlier chats: why `Admin` isn't a separate module, Outbox at-least-once/idempotency, DI lifetimes (`Scoped` vs `Singleton`), N+1 prevention via projection.
+- The lab stores receipts on one persistent local volume. Before adding a real provider or running receiver replicas on separate hosts, plan shared durable deduplication, provider idempotency and receipt retention beyond the replay window. Use TLS outside the private Compose lab.
+- Learning check-ins still open include explaining the Admin boundary and N+1 prevention. Practice the [Feature 07 walkthrough](backend/src/Portfolio.Api/Modules/Contact/README.md) by tracing one lost HTTP response.
 
 ## Pending Features (Ordered)
-- **Feature 07 (NEXT):** Microservices Lab (`Notification.Service` + `outbox_events` worker + timeout/retry/failure isolation)
-- **Feature 08:** Automated Testing (xUnit unit + integration tests, frontend tests)
+- **Feature 08 (NEXT)** — Automated testing with xUnit and frontend tests. Turn the manual rollback, lost acknowledgment, concurrency, retry and recovery checks into repeatable integration tests.
 - **Feature 09:** GitHub Actions CI + Performance/3D/a11y & Security Hardening
 - **Feature 10:** \$0 Free-Tier Production Deployment (Neon + Render + Cloudflare Pages `/api/*` proxy) + Final Mock Interview

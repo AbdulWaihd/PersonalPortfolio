@@ -40,13 +40,13 @@ var connectionString = ConnectionStringResolver.Resolve(builder.Configuration);
 builder.Services.AddDbContext<PortfolioDbContext>(options =>
     options.UseNpgsql(connectionString));
 
-// Module services (Scoped matches DbContext lifetime; stateless log adapter is Singleton).
+// Module services share a scoped DbContext. The worker opens a scope per attempt.
 builder.Services.AddScoped<IPortfolioQueries, PortfolioQueryService>();
 builder.Services.AddScoped<IPortfolioCommands, PortfolioCommandService>();
 builder.Services.AddScoped<ISettingsQueries, SettingsQueryService>();
 builder.Services.AddScoped<SettingsCommandService>();
 builder.Services.AddScoped<IContactService, ContactService>();
-builder.Services.AddSingleton<INotificationSender, LogNotificationSender>();
+builder.Services.AddContactNotifications(builder.Configuration);
 
 // Health checks (liveness has no DB check; readiness queries PostgreSQL via SELECT 1).
 builder.Services.AddHealthChecks()

@@ -1,8 +1,9 @@
-# Allow only the SDK policy and API project in the root build context.
+# Allow only the SDK policy and the two backend projects in the root build context.
 # This also excludes frontend/node_modules and frontend/dist.
 **
 !global.json
 !backend/src/Portfolio.Api/**
+!backend/src/Notification.Service/**
 
 **/.env
 **/.env.*
