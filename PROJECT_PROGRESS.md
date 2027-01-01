@@ -2,7 +2,7 @@
 
 - **Last Updated:** 2027-01-02
 - **Current Phase:** Feature-Based Implementation (Accelerated Strategy — 1 Feature / Chat)
-- **Current Branch:** `feature-05` (branched from `Development` at `ddecabe`, the merge of PR #4)
+- **Current Branch:** `feature-06` (branched from `Development` at `9474298`, the merge of PR #5)
 - **Git Identity:** Local-only `Sheikh Abdul Wahid <sheikhwahid2002@gmail.com>` (company `codestrix.in` untouched; `origin` remote configured)
 - **Git Workflow Preference:** After each completed & verified feature, stage, commit (verifying no secrets/.env), and push the active feature branch to `origin` automatically.
 
@@ -36,6 +36,10 @@
   - Added a multi-stage .NET 10 build. The SDK restores and publishes the API, and the ASP.NET Core runtime image runs it under the built-in non-root user on port `8080`. The root `.dockerignore` limits the build context to the API project and SDK policy.
   - Compose starts the API after PostgreSQL passes a TCP health check. The API uses `db:5432` and the shared `POSTGRES_*` settings to build its Npgsql connection string. Compose polls `/health/ready` for API health.
   - PostgreSQL applies the schema and seed on a fresh `pg_data` volume. An existing volume keeps its data.
+- **Feature 06 — Owner Authentication & Site Settings**
+  - The thin `Auth` module bootstraps a single owner into the existing `admin_users` table and verifies the salted PBKDF2 hash with ASP.NET Core's password hasher. Login issues an eight-hour, host-only session cookie and is limited to five attempts per minute per IP.
+  - ASP.NET Core antiforgery protects login, logout and settings writes. Owner settings reads and writes require the owner session and use `Cache-Control: no-store`.
+  - The `/admin` route edits the contact form flag, maintenance banner, availability and announcement. The `Settings` module writes changes to PostgreSQL, where the public settings and contact endpoints read them.
 
 ## Running the Local Stack
 
@@ -56,6 +60,12 @@ docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d 
 ```
 
 To use `dotnet run` on the default host port, run `docker compose stop api` and leave PostgreSQL running. The host API uses `DATABASE_URL` (or `ConnectionStrings__DefaultConnection`), so match the host DB port and credentials in your local configuration.
+
+### Owner sign-in
+
+Set `ADMIN_EMAIL` and `ADMIN_BOOTSTRAP_PASSWORD` in the gitignored root `.env` before starting Compose. Use a unique password of at least 15 characters. Startup creates the owner when `admin_users` is empty. Later starts keep the existing account, so editing the bootstrap variables does not change its email or password. Both variables can be removed from the API environment after the account has been created.
+
+Run `npm run dev` from `frontend/`. Open `/admin` at the `http://localhost` URL Vite prints, such as `http://localhost:5173/admin`. Chrome supports the Secure session cookie on loopback HTTP. In Development, the antiforgery cookie derives its Secure attribute from the request scheme. Use same-origin HTTPS for production and ensure ASP.NET Core sees HTTPS if the deployment terminates TLS at a proxy. Recreating the local API container can require a new sign-in because it generates its own Data Protection keys. [Cookie authentication](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/cookie?view=aspnetcore-10.0)
 
 ## Important File References
 - `docs/01-requirements.md` — Product vision, personas, FR-01..09, NFRs, YAGNI scope
@@ -86,6 +96,8 @@ To use `dotnet run` on the default host port, run `docker compose stop api` and 
 - Feature 05 checks passed on macOS arm64 with Docker Desktop. `dotnet build backend/Portfolio.sln` returned 0 warnings and 0 errors. `docker compose up --build --wait` brought both services to healthy with the existing `pg_data` volume. API ran as UID `1654`, and host `dotnet run` passed readiness with `DATABASE_URL`.
 - On a separate fresh volume, all five public read routes returned live data, including five seeded projects and 21 technologies. Contact and resume tracking returned `201` and persisted their rows. OpenAPI returned `200` in Development and `404` in Production. With PostgreSQL stopped, liveness stayed at `200`, readiness returned `503`, and readiness recovered to `200` after restart. The test rows persisted across the restart.
 - Chrome through Vite showed live data, rendered the contact receipt, and triggered resume tracking. PostgreSQL contained all four API and browser smoke-test rows. The isolated test stack and volume were removed after verification. A fresh Vite process also served `/api/v1/projects` and `/health/ready` through the default proxy to `localhost:5027`.
+- Feature 06 checks passed with `dotnet build backend/Portfolio.sln`, `npm run build`, and `docker compose up --build --wait` against the existing volume. PostgreSQL contained one owner with a salted hash and recorded the last login. Restarting with a different bootstrap email preserved the original owner. The Production HTTPS check verified the cookie flags and a `429` with `Retry-After` on the sixth login attempt.
+- Chrome through the default Vite proxy verified the signed-out guard, sign-in, session reload, rejection of missing and stale CSRF tokens, settings persistence, public announcements and maintenance banners, contact blocking, and sign-out. The settings values were restored after verification.
 
 ## Known Issues / Pending Owner Content TODOs
 - Unverified tech-tag assignments on `multi-llm-rag-nli-verification` (`FastAPI`), `ai-virtual-companion`, and `dr-crop` — confirm or edit via Admin later.
@@ -95,8 +107,7 @@ To use `dotnet run` on the default host port, run `docker compose stop api` and 
 - Unverified learning check-ins from earlier chats: why `Admin` isn't a separate module, Outbox at-least-once/idempotency, DI lifetimes (`Scoped` vs `Singleton`), N+1 prevention via projection.
 
 ## Pending Features (Ordered)
-- **Feature 06 (NEXT):** Owner Auth (Cookie + hashed `admin_users` + CSRF + login rate limit) + `/admin` & Settings Panel
-- **Feature 07:** Microservices Lab (`Notification.Service` + `outbox_events` worker + timeout/retry/failure isolation)
+- **Feature 07 (NEXT):** Microservices Lab (`Notification.Service` + `outbox_events` worker + timeout/retry/failure isolation)
 - **Feature 08:** Automated Testing (xUnit unit + integration tests, frontend tests)
 - **Feature 09:** GitHub Actions CI + Performance/3D/a11y & Security Hardening
 - **Feature 10:** \$0 Free-Tier Production Deployment (Neon + Render + Cloudflare Pages `/api/*` proxy) + Final Mock Interview

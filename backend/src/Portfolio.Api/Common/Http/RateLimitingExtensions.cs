@@ -18,6 +18,7 @@ public static class RateLimitingExtensions
 {
     public const string ContactPolicy = "contact";
     public const string ResumeDownloadPolicy = "resume-download";
+    public const string LoginPolicy = "owner-login";
 
     public static readonly int ContactPermitLimit = 5;
     public static readonly TimeSpan ContactWindow = TimeSpan.FromMinutes(10);
@@ -26,6 +27,8 @@ public static class RateLimitingExtensions
     public static readonly int ResumeDownloadPermitLimit = 20;
     public static readonly TimeSpan ResumeDownloadWindow = TimeSpan.FromMinutes(1);
     public const int ResumeDownloadSegmentsPerWindow = 4;
+
+    private static readonly TimeSpan LoginWindow = TimeSpan.FromMinutes(1);
 
     public static IServiceCollection AddPortfolioRateLimiting(this IServiceCollection services)
     {
@@ -92,6 +95,18 @@ public static class RateLimitingExtensions
                         QueueLimit = 0,
                         AutoReplenishment = true
                     }));
+
+            options.AddPolicy(LoginPolicy, httpContext =>
+                RateLimitPartition.GetSlidingWindowLimiter(
+                    partitionKey: GetClientPartitionKey(httpContext),
+                    factory: _ => new SlidingWindowRateLimiterOptions
+                    {
+                        PermitLimit = 5,
+                        Window = LoginWindow,
+                        SegmentsPerWindow = 6,
+                        QueueLimit = 0,
+                        AutoReplenishment = true
+                    }));
         });
 
         return services;
@@ -109,6 +124,7 @@ public static class RateLimitingExtensions
         {
             ContactPolicy => (int)Math.Ceiling(ContactWindow.TotalSeconds),
             ResumeDownloadPolicy => (int)Math.Ceiling(ResumeDownloadWindow.TotalSeconds),
+            LoginPolicy => (int)Math.Ceiling(LoginWindow.TotalSeconds),
             _ => 60
         };
     }

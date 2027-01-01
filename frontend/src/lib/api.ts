@@ -71,14 +71,17 @@ async function parseErrorResponse(response: Response): Promise<ApiError> {
 }
 
 interface FetchOptions {
-  method?: 'GET' | 'POST';
+  method?: 'GET' | 'POST' | 'PATCH';
   body?: unknown;
   signal?: AbortSignal;
   timeoutMs?: number;
   keepalive?: boolean;
+  cache?: RequestCache;
+  sameOrigin?: boolean;
+  csrfToken?: string;
 }
 
-async function apiRequest<T>(path: string, options: FetchOptions = {}): Promise<T> {
+export async function apiRequest<T>(path: string, options: FetchOptions = {}): Promise<T> {
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const controller = new AbortController();
   const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
@@ -98,19 +101,23 @@ async function apiRequest<T>(path: string, options: FetchOptions = {}): Promise<
       headers,
       signal: controller.signal,
       keepalive: options.keepalive,
+      cache: options.cache,
+      mode: options.sameOrigin ? 'same-origin' : undefined,
     };
+
+    if (options.csrfToken) headers['X-CSRF-TOKEN'] = options.csrfToken;
 
     if (options.body !== undefined) {
       headers['Content-Type'] = 'application/json';
       init.body = JSON.stringify(options.body);
     }
 
-    const response = await fetch(buildUrl(path), init);
+    const response = await fetch(options.sameOrigin ? path : buildUrl(path), init);
     if (!response.ok) {
       throw await parseErrorResponse(response);
     }
 
-    return (await response.json()) as T;
+    return response.status === 204 ? (undefined as T) : (await response.json()) as T;
   } finally {
     window.clearTimeout(timeoutId);
     options.signal?.removeEventListener('abort', forwardAbort);
@@ -118,7 +125,7 @@ async function apiRequest<T>(path: string, options: FetchOptions = {}): Promise<
 }
 
 export function getPublicSettings(signal?: AbortSignal): Promise<PublicSettingsDto> {
-  return apiRequest<PublicSettingsDto>('/api/v1/settings/public', { signal });
+  return apiRequest<PublicSettingsDto>('/api/v1/settings/public', { signal, cache: 'no-cache' });
 }
 
 export interface ProjectFilters {
