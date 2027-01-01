@@ -47,10 +47,13 @@ internal sealed class ApiFactory(
     string? key = null,
     Func<HttpMessageHandler>? transport = null,
     bool runWorker = false,
-    bool logOnly = false)
+    bool logOnly = false,
+    string proxyKey = "")
     : TestHost<PortfolioDbContext>(new()
     {
         ["ConnectionStrings:DefaultConnection"] = connection,
+        ["PORTFOLIO_PROXY_KEY"] = proxyKey,
+        ["RENDER"] = "false",
         ["ADMIN_EMAIL"] = email,
         ["ADMIN_BOOTSTRAP_PASSWORD"] = password,
         ["INTERNAL_API_KEY"] = key ?? Guid.NewGuid().ToString("N"),

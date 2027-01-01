@@ -2,7 +2,7 @@
 
 - **Last Updated:** 2027-01-02
 - **Current Phase:** Feature-Based Implementation (Accelerated Strategy — 1 Feature / Chat)
-- **Current Branch:** `feature-09` from `Development` at `f42058f` (PR #10)
+- **Current Branch:** `feature-10` from `Development` at `1097e77` (PR #12)
 - **Git Identity:** Local-only `Sheikh Abdul Wahid <sheikhwahid2002@gmail.com>` (company `codestrix.in` untouched; `origin` remote configured)
 - **Git Workflow Preference:** After each completed & verified feature, stage, commit (verifying no secrets/.env), and push the active feature branch to `origin` automatically.
 
@@ -271,5 +271,9 @@ Branch coverage was **82.1%** on the backend (340/414) and **42.85%** across the
 - The lab stores receipts on one persistent local volume. Before adding a real provider or running receiver replicas on separate hosts, plan shared durable deduplication, provider idempotency and receipt retention beyond the replay window. Use TLS outside the private Compose lab.
 - Learning check-ins still open include explaining the Admin boundary and N+1 prevention. Practice the [Feature 07 walkthrough](backend/src/Portfolio.Api/Modules/Contact/README.md) by tracing one lost HTTP response.
 
+## Feature 10 in progress
+
+Prepared the Render blueprint, Pages API and health functions, authenticated client IP forwarding and [deployment checklist](docs/11-deployment.md#feature-10-provisioning-checklist). Release build passed with zero warnings and errors. All 61 unit, 53 integration and 27 frontend tests passed locally. Wrangler compiled both proxy routes. Frontend lint, typecheck and production build passed. Provider authentication, provisioning, live checks and the mock interview remain pending.
+
 ## Pending Features (Ordered)
-- **Feature 10 (NEXT)** — \$0 Free-Tier Production Deployment (Neon + Render + Cloudflare Pages `/api/*` proxy) + Final Mock Interview
+- **Feature 10 (IN PROGRESS)** — \$0 Free-Tier Production Deployment (Neon + Render + Cloudflare Pages `/api/*` proxy) + Final Mock Interview
