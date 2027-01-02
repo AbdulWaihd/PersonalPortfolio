@@ -1,3 +1,4 @@
+import { useCustomization } from '../lib/CustomizationContext';
 import { isWebLink } from '../lib/links';
 import {
   Activity,
@@ -64,6 +65,7 @@ export function SystemsSection({
   profileSource,
   technologiesSource,
 }: SystemsSectionProps) {
+  const { copy, settings } = useCustomization();
   const [liveProbe, setLiveProbe] = useState<HealthProbeResult | null>(null);
   const [readyProbe, setReadyProbe] = useState<HealthProbeResult | null>(null);
   const [probing, setProbing] = useState(false);
@@ -102,16 +104,16 @@ export function SystemsSection({
       <div className="w-full lg:w-[49.5%]">
         <div className="eyebrow-pill">
           <span className="h-2 w-2 rounded-full bg-[var(--purple)]" aria-hidden="true" />
-          <span>03 · Systems &amp; Profile</span>
+          <span>{copy('systemsCapsule')}</span>
         </div>
 
         <h2 className="mt-5 text-[clamp(2.35rem,4vw,3.85rem)] font-bold leading-[1.03] text-[var(--ink)]">
-          How it <em className="font-semibold text-[var(--purple)] italic">works.</em>
+          {settings.copy?.systemsTitle ?? <>How it <em className="font-semibold text-[var(--purple)] italic">works.</em></>}
         </h2>
 
         <p className="mt-4 max-w-[52ch] text-[15.5px] leading-[1.68] text-[var(--muted)]">
-          Architectural choices behind this portfolio — pairing fast static fallbacks with live
-          ASP.NET Core health checks, PostgreSQL persistence, and honest credential tracking.
+          {settings.copy?.systemsBody ?? <>Architectural choices behind this portfolio — pairing fast static fallbacks with live
+          ASP.NET Core health checks, PostgreSQL persistence, and honest credential tracking.</>}
         </p>
 
         {/* Architecture cards */}

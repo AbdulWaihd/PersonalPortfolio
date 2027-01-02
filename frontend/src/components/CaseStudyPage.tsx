@@ -1,3 +1,5 @@
+import { useCustomization } from '../lib/CustomizationContext';
+import { projectContent } from '../lib/customization';
 import { isWebLink } from '../lib/links';
 import {
   ArrowLeft,
@@ -60,7 +62,8 @@ function NoteBlock({
 }
 
 export function CaseStudyPage({ slug, allProjects, onBack, onOpenProject }: CaseStudyPageProps) {
-  const [project, setProject] = useState<ProjectDetailDto | null>(null);
+  const { settings, copy } = useCustomization();
+  const [rawProject, setProject] = useState<ProjectDetailDto | null>(null);
   const [source, setSource] = useState<DataSource>('live');
   const [notFound, setNotFound] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -101,6 +104,8 @@ export function CaseStudyPage({ slug, allProjects, onBack, onOpenProject }: Case
     return () => controller.abort();
   }, [slug]);
 
+  const project = rawProject && projectContent(rawProject, settings);
+  const capsule = settings.projects?.[slug]?.capsule;
   const currentIdx = allProjects.findIndex((p) => p.slug === slug);
   const prevProject = currentIdx > 0 ? allProjects[currentIdx - 1] : null;
   const nextProject =
@@ -110,7 +115,7 @@ export function CaseStudyPage({ slug, allProjects, onBack, onOpenProject }: Case
     <main id="case-study" tabIndex={-1} className="mx-auto min-h-[100svh] w-[min(90%,900px)] pt-28 pb-24">
       <button type="button" onClick={onBack} className="btn-pill mb-8">
         <ArrowLeft className="h-4 w-4" />
-        Back to Selected Work
+        {copy('caseStudyBack')}
       </button>
 
       {loading ? (
@@ -137,9 +142,9 @@ export function CaseStudyPage({ slug, allProjects, onBack, onOpenProject }: Case
               <span className="rounded-full border border-[var(--edge)] bg-[#f7f7fa] px-3 py-1 uppercase text-[#46464b]">
                 {CATEGORY_LABELS[project.category] ?? project.category}
               </span>
-              {project.isFeatured && (
+              {(capsule || project.isFeatured) && (
                 <span className="rounded-full bg-[#f0f0ff] px-3 py-1 text-[var(--purple)]">
-                  Featured Case Study
+                  {capsule ?? copy('caseStudyCapsule')}
                 </span>
               )}
               {source === 'fallback' && (

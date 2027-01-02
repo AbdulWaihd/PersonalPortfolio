@@ -196,6 +196,61 @@ public sealed class OwnerApiTests(PostgresFixture postgres) : DatabaseTest(postg
     }
 
     [Fact]
+    public async Task Voice_preview_validates_owner_and_draft_without_saving()
+    {
+        const string path = "/api/v1/admin/customization/voice-preview";
+        await using var api = WithOwner();
+        using var client = api.Client();
+        var draft = new { greeting = "  Welcome!  ", primary = "aura", auraSpeaker = "atlas" };
+        await Problem(await client.PostAsJsonAsync(path, draft), 401);
+        await SignIn(client);
+        await Problem(await client.PostAsJsonAsync(path, draft), 400);
+        await RefreshToken(client);
+        var response = await client.PostAsJsonAsync(path, draft);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        var voice = await response.Content.ReadFromJsonAsync<VoiceCustomization>();
+        Assert.Equal("Welcome!", voice!.Greeting);
+        Assert.Equal("atlas", voice.AuraSpeaker);
+        Assert.Equal(0, (await Db.SiteCustomization.SingleAsync()).Revision);
+    }
+
+    [Fact]
+    public async Task Customization_requires_a_session_and_csrf_then_publishes_the_current_revision()
+    {
+        const string ownerPath = "/api/v1/admin/customization";
+        const string publicPath = "/api/v1/settings/customization";
+        await using var api = WithOwner();
+        using var client = api.Client();
+        using var visitor = api.Client();
+        await Problem(await visitor.GetAsync(ownerPath), 401);
+        var update = new { revision = 0, document = new
+        {
+            copy = new { introTitle = "New portfolio heading", workCapsule = "Selected builds" },
+            voice = new { primary = "aura", auraSpeaker = "atlas", rate = 1.1m }
+        } };
+        await Problem(await visitor.PatchAsJsonAsync(ownerPath, update), 401);
+        await SignIn(client);
+        await Problem(await client.PatchAsJsonAsync(ownerPath, update), 400);
+        await RefreshToken(client);
+
+        var before = await client.GetFromJsonAsync<JsonElement>(ownerPath);
+        Assert.Equal(0, before.GetProperty("revision").GetInt32());
+        var saved = await client.PatchAsJsonAsync(ownerPath, update);
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        Assert.True(saved.Headers.CacheControl?.NoStore);
+        Assert.Equal(1, (await saved.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("revision").GetInt32());
+        var published = await visitor.GetFromJsonAsync<JsonElement>(publicPath);
+        Assert.Equal("New portfolio heading", published.GetProperty("copy").GetProperty("introTitle").GetString());
+        Assert.Equal("atlas", published.GetProperty("voice").GetProperty("auraSpeaker").GetString());
+        await Problem(await client.PatchAsJsonAsync(ownerPath, update), 409);
+        await Problem(await client.PatchAsJsonAsync(ownerPath, new
+        {
+            revision = 1, document = new { voice = new { rate = 4 } }
+        }), 400);
+    }
+
+    [Fact]
     public async Task Owner_updates_persist_restrict_contact_and_allow_partial_edits()
     {
         await using var api = WithOwner();

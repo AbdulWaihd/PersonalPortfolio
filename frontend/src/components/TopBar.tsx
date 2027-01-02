@@ -1,3 +1,4 @@
+import { useCustomization } from '../lib/CustomizationContext';
 import { Menu, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 
@@ -31,6 +32,7 @@ export function TopBar({
   onNavigateChapter,
   onGoHome,
 }: TopBarProps) {
+  const { copy } = useCustomization();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const menuToggle = useRef<HTMLButtonElement>(null);
@@ -66,10 +68,10 @@ export function TopBar({
           onClick={onGoHome}
           className="inline-flex cursor-pointer items-center gap-2.5 text-[21px] font-bold tracking-[-0.045em] text-[var(--ink)] hover:text-[var(--purple)]"
         >
-          <span>sheikh</span>
+          <span>{copy('brand')}</span>
           <span className="h-2.5 w-2.5 rounded-full bg-[var(--purple)]" aria-hidden="true" />
           <span className="hidden rounded-full border border-[rgba(87,75,230,0.28)] bg-[#f0f0ff] px-2.5 py-0.5 font-mono text-[11px] font-medium tracking-normal text-[var(--purple)] sm:inline-flex">
-            v3 · Kinetic
+            {copy('brandCapsule')}
           </span>
         </button>
 
@@ -91,7 +93,7 @@ export function TopBar({
                     : 'text-[#46464b] hover:bg-[#f4f3ff] hover:text-[var(--purple)]'
                 }`}
               >
-                {ch.label}
+                {copy(`${ch.id}Label`)}
               </button>
             );
           })}
@@ -149,7 +151,7 @@ export function TopBar({
                 onClick={() => handleNav(ch.id)}
                 className={`btn-pill text-xs ${activeChapter === ch.id ? 'btn-solid' : ''}`}
               >
-                {ch.label}
+                {copy(`${ch.id}Label`)}
               </button>
             ))}
             <button

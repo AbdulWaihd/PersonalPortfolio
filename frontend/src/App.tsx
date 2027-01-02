@@ -1,5 +1,9 @@
+import { CustomizationContext, useCustomization } from './lib/CustomizationContext';
+import { projectContent } from './lib/customization';
+import { usePublishedCustomization } from './hooks/usePublishedCustomization';
+import { openVoiceConversation } from './lib/voicePlayback';
 import { AlertTriangle, ArrowDown, Megaphone, X } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { CaseStudyPage } from './components/CaseStudyPage';
 import { ChapterRail } from './components/ChapterRail';
 import { CommandPalette } from './components/CommandPalette';
@@ -11,6 +15,7 @@ import { CHAPTERS, TopBar, type ChapterId } from './components/TopBar';
 import { WorkSection } from './components/WorkSection';
 import { usePortfolioBootstrap } from './hooks/usePortfolioBootstrap';
 import { AmbientDust } from './scene/AmbientDust';
+import { AskWahid } from './components/AskWahid';
 import { StageSlot } from './scene/StageSlot';
 import type { WahidSceneController } from './scene/WahidSceneController';
 
@@ -37,6 +42,12 @@ function parseRoute(pathname: string): { kind: 'home' } | { kind: 'project'; slu
 }
 
 export default function App() {
+  const customization = usePublishedCustomization();
+  return <CustomizationContext.Provider value={customization}><Portfolio /></CustomizationContext.Provider>;
+}
+
+function Portfolio() {
+  const { settings, copy, voice } = useCustomization();
   const [route, setRoute] = useState(() => parseRoute(window.location.pathname));
   const [activeChapter, setActiveChapter] = useState<ChapterId>('intro');
   const [scrollPhase, setScrollPhase] = useState(0);
@@ -52,6 +63,12 @@ export default function App() {
   const stageControllerRef = useRef<WahidSceneController | null>(null);
   const [introRequested, setIntroRequested] = useState(false);
   const bootstrap = usePortfolioBootstrap();
+  const allProjects = useMemo(() => bootstrap.allProjects.map(project => projectContent(project, settings)),
+    [bootstrap.allProjects, settings]);
+  const title = copy('browserTitle');
+  useEffect(() => { document.title = title; }, [title]);
+  const accent = settings.accent;
+  const style = accent ? { '--purple': accent } as CSSProperties : undefined;
 
   // Apply reduced motion class on <html>
   useEffect(() => {
@@ -179,7 +196,7 @@ export default function App() {
     dismissedAnnouncement !== bootstrap.settings.announcementText;
 
   return (
-    <div className="relative min-h-[100svh]">
+    <div className="relative min-h-[100svh]" style={style}>
       <a
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-white focus:p-3"
         href={route.kind === 'project' ? '#case-study' : '#portfolio'}
@@ -239,7 +256,7 @@ export default function App() {
       {route.kind === 'project' && (
         <CaseStudyPage
           slug={route.slug}
-          allProjects={bootstrap.allProjects}
+          allProjects={allProjects}
           onBack={() => navigateChapter('work')}
           onOpenProject={openProject}
         />
@@ -267,30 +284,30 @@ export default function App() {
                   aria-hidden="true"
                 />
                 <span className="truncate">
-                  B.Tech CSE · Full-Stack &amp; AI · Kashmir
+                  {copy('introCapsule')}
                   {bootstrap.settings.openToWork ? ' · Open to Work' : ''}
                 </span>
               </div>
 
               <h1 className="mt-5 text-[clamp(2.75rem,5.2vw,4.7rem)] font-bold leading-[1.01] tracking-[-0.06em] text-[var(--ink)]">
-                Building systems
-                <br />
-                that feel <em className="font-semibold text-[var(--purple)] italic">alive.</em>
+                {settings.copy?.introTitle ?? <>Building systems<br />that feel</>}{' '}
+                <em className="font-semibold text-[var(--purple)] italic">{copy('introHighlight')}</em>
               </h1>
 
               <p className="mt-5 max-w-[48ch] text-[clamp(1rem,1.28vw,1.18rem)] leading-[1.68] text-[var(--muted)]">
-                I’m <strong className="font-semibold text-[var(--ink)]">Sheikh Abdul Wahid</strong>{' '}
-                — designing resilient backend architectures, applied AI pipelines, and calm
-                interactive 3D web experiences.
+                {settings.copy?.introBody ?? <>
+                  I’m <strong className="font-semibold text-[var(--ink)]">{copy('name')}</strong>{' '}
+                  — designing resilient backend architectures, applied AI pipelines, and calm interactive 3D web experiences.
+                </>}
               </p>
 
-              <div className="mt-7 flex flex-wrap items-center gap-3">
+              <AskWahid data={{ ...bootstrap, allProjects }} available={route.kind === 'home'} actions={<>
                 <button
                   type="button"
                   onClick={() => navigateChapter('work')}
                   className="btn-pill btn-solid min-h-[48px] px-6 text-[15px]"
                 >
-                  Explore Selected Work
+                  {copy('workButton')}
                   <ArrowDown className="h-4 w-4" />
                 </button>
                 <button
@@ -298,9 +315,9 @@ export default function App() {
                   onClick={() => navigateChapter('systems')}
                   className="btn-pill min-h-[48px] px-6 text-[15px]"
                 >
-                  View Architecture
+                  {copy('systemsButton')}
                 </button>
-              </div>
+              </>} />
 
               <div className="ticker" role="group" aria-label="Core stack">
                 <div className="reel">
@@ -325,7 +342,7 @@ export default function App() {
                   stageControllerRef.current = ctrl;
                   if (ctrl && introRequested) {
                     setIntroRequested(false);
-                    ctrl.trigger(0);
+                    window.kineticVoice?.intro();
                   }
                 }}
               />
@@ -333,7 +350,7 @@ export default function App() {
           </section>
 
           <WorkSection
-            allProjects={bootstrap.allProjects}
+            allProjects={allProjects}
             technologies={bootstrap.technologies}
             bootstrapSource={bootstrap.projectsSource}
             isBootstrapping={bootstrap.isLoading}
@@ -370,7 +387,7 @@ export default function App() {
 
       <CommandPalette
         open={paletteOpen}
-        projects={bootstrap.allProjects}
+        projects={allProjects}
         motionEnabled={motionEnabled}
         onClose={() => setPaletteOpen(false)}
         onNavigateChapter={navigateChapter}
@@ -378,7 +395,8 @@ export default function App() {
         onToggleMotion={() => setMotionEnabled((prev) => !prev)}
         onOpenResume={() => openResume('palette')}
         onPlayIntro={() => {
-          if (stageControllerRef.current) stageControllerRef.current.trigger(0);
+          if (route.kind === 'home' && voice.assistantEnabled) openVoiceConversation();
+          else if (stageControllerRef.current) window.kineticVoice?.intro();
           else setIntroRequested(true);
         }}
       />
@@ -387,7 +405,7 @@ export default function App() {
         open={resumeOpen}
         source={resumeSource}
         profile={bootstrap.profile}
-        projects={bootstrap.allProjects}
+        projects={allProjects}
         technologies={bootstrap.technologies}
         dataSource={bootstrap.profileSource}
         onClose={() => setResumeOpen(false)}

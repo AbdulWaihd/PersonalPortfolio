@@ -1,6 +1,8 @@
+import { voiceDefaults } from '../lib/customization';
 import { Group, PerspectiveCamera, Raycaster, Scene, Vector2, WebGLRenderer, type Object3D } from 'three';
+import { interruptedAudio, openVoiceConversation } from '../lib/voicePlayback';
 import {
-  GREETING_CLIP,
+  GREETING_CLIP, INTRO_AURA_URL, LOCAL_INTRO_URL,
   INTERACTIVE_TARGETS,
   validateVoiceClip,
   type MouthCue,
@@ -150,6 +152,8 @@ export class WahidSceneController {
 
   private waveTime = -15;
   private startAt = [-10, -10, -10, -10, -10];
+  private intro = GREETING_CLIP;
+  private introEnabled = true;
   private voiceClip: VoiceClip = GREETING_CLIP;
   private talking = false;
   private failed = false;
@@ -203,7 +207,10 @@ export class WahidSceneController {
 
     // Integration hook preserved from Wahid-Interactive-Source README for future .NET voice replies.
     window.kineticVoice = Object.freeze({
-      intro: () => this.say(GREETING_CLIP),
+      intro: (onFinished?: (played: boolean) => void) => {
+        if (this.introEnabled) this.say(this.intro, onFinished);
+        else onFinished?.(false);
+      },
       stop: () => this.stopVoice(),
       play: (clip: VoiceClip) => {
         validateVoiceClip(clip);
@@ -310,8 +317,7 @@ export class WahidSceneController {
   public trigger(index: number): void {
     if (this.disposed || index < 0 || index > 4) return;
     if (index === 0) {
-      if (this.talking) this.stopVoice();
-      else this.say(GREETING_CLIP);
+      openVoiceConversation(true);
       return;
     }
     const now = performance.now() / 1000;
@@ -319,6 +325,16 @@ export class WahidSceneController {
     this.startAt[index] = now;
     this.invalidate();
     this.showToast(INTERACTIVE_TARGETS[index].toast);
+  }
+
+  public configureIntro(greeting: string, enabled: boolean): void {
+    this.introEnabled = enabled;
+    if (!enabled) this.stopVoice();
+    this.intro = greeting === voiceDefaults.greeting ? GREETING_CLIP : {
+      ...GREETING_CLIP,
+      duration: Math.max(2, greeting.length / 13),
+      captions: [[0, greeting]],
+    };
   }
 
   public stopVoice(): void {
@@ -346,7 +362,7 @@ export class WahidSceneController {
     this.emitState(true);
   }
 
-  private say(clip: VoiceClip): void {
+  private say(clip: VoiceClip, onFinished?: (played: boolean) => void): void {
     if (this.talking) this.stopVoice();
     this.resetView();
     const session = ++this.voiceSession;
@@ -365,11 +381,21 @@ export class WahidSceneController {
     }
 
     this.audio.onended = () => {
-      if (session === this.voiceSession) this.stopVoice();
+      if (session !== this.voiceSession) return;
+      this.stopVoice();
+      onFinished?.(true);
     };
 
     const handleError = () => {
       if (session !== this.voiceSession) return;
+      if (clip === this.intro && interruptedAudio(this.audio)) {
+        this.say({ ...clip, src: INTRO_AURA_URL }, onFinished);
+        return;
+      }
+      if ((clip === this.intro || clip.src === INTRO_AURA_URL) && this.intro === GREETING_CLIP) {
+        this.say({ ...clip, src: LOCAL_INTRO_URL }, onFinished);
+        return;
+      }
       this.stopVoice();
       const failedSession = this.voiceSession;
       this.failed = true;
@@ -381,6 +407,7 @@ export class WahidSceneController {
         this.caption = '';
         this.emitState(true);
       }, 6500);
+      onFinished?.(false);
     };
 
     this.audio.onerror = handleError;
