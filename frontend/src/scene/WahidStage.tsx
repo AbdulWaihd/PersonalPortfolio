@@ -1,3 +1,5 @@
+import { useCustomization } from '../lib/CustomizationContext';
+import { openVoiceConversation } from '../lib/voicePlayback';
 import { StaticFallbackCard } from './StaticFallbackCard';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Volume2, VolumeX, RotateCcw, Plus, Minus } from 'lucide-react';
@@ -29,6 +31,8 @@ export function WahidStage({
   docked,
   onControllerReady,
 }: WahidStageProps) {
+  const { copy, voice } = useCustomization();
+  const { greeting, enabled } = voice;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const controllerRef = useRef<WahidSceneController | null>(null);
@@ -46,6 +50,7 @@ export function WahidStage({
       onStateChange: setUi,
     });
     controllerRef.current = controller;
+    controller.configureIntro(greeting, enabled);
     onControllerReady?.(controller);
 
     return () => {
@@ -69,6 +74,10 @@ export function WahidStage({
     controllerRef.current?.setPaused(paused || docked);
   }, [paused, docked]);
 
+  useEffect(() => {
+    controllerRef.current?.configureIntro(greeting, enabled);
+  }, [greeting, enabled]);
+
   const stageClass = docked
     ? 'pointer-events-none fixed inset-auto right-4 bottom-4 z-10 h-28 w-28 opacity-0 scale-90 transition-all duration-300'
     : 'wahid-stage transition-opacity duration-300';
@@ -85,7 +94,7 @@ export function WahidStage({
         tabIndex={docked || ui.rendererMode === 'fallback' ? -1 : 0}
         className={`wahid-canvas ${ui.rendererMode === 'fallback' ? 'invisible' : ''}`}
         role="group"
-        aria-label="Interactive 3D developer character. Drag or use arrow keys to rotate. Tap the character to hear Wahid. Click props to animate them. Keys 1 through 5 trigger character, code tile, database, coffee, and laptop."
+        aria-label="Interactive 3D developer character. Drag or use arrow keys to rotate. Tap the character to ask Wahid questions. Click props to animate them. Keys 1 through 5 trigger character, code tile, database, coffee, and laptop."
       />
       <audio ref={audioRef} preload="none" src={INTRO_AUDIO_URL} />
 
@@ -97,19 +106,26 @@ export function WahidStage({
 
       {!docked && ui.rendererMode !== 'fallback' && (
         <>
-          <button
+          {enabled && <button
             type="button"
             className={`wahid-listen ${ui.talking ? 'active' : ''}`}
             aria-pressed={ui.talking}
-            onClick={() => controllerRef.current?.trigger(0)}
+            onClick={() => {
+              if (ui.talking) {
+                controllerRef.current?.stopVoice();
+                window.dispatchEvent(new Event('wahid:pause'));
+              }
+              else if (voice.assistantEnabled) openVoiceConversation(true);
+              else window.kineticVoice?.intro();
+            }}
           >
             {ui.talking ? (
               <VolumeX className="h-4 w-4 shrink-0" />
             ) : (
               <Volume2 className="h-4 w-4 shrink-0 text-[var(--purple)]" />
             )}
-            <span>{ui.talking ? 'Stop' : ui.hasPlayedIntro ? 'Replay intro' : 'Meet Wahid'}</span>
-          </button>
+            <span>{ui.talking ? 'Stop' : ui.hasPlayedIntro ? 'Replay intro' : copy('speakerCapsule')}</span>
+          </button>}
 
           {(ui.talking || ui.failed) && ui.caption && (
             <div className="wahid-subtitle" role="status" aria-live="polite" aria-atomic="true">

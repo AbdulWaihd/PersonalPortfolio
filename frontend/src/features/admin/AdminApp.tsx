@@ -2,9 +2,12 @@ import { ArrowLeft, LockKeyhole, LogOut } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ApiError } from '../../lib/api';
 import { getOwnerSession, signIn, signOut, type OwnerSession } from './api';
+import { CustomizationPanel } from './CustomizationPanel';
 import { SettingsPanel } from './SettingsPanel';
 
 export default function AdminApp() {
+  const [tab, setTab] = useState(() => window.location.hash === '#customize' ? 'customize' : 'settings');
+  const [customizationOpened, setCustomizationOpened] = useState(tab === 'customize');
   const [session, setSession] = useState<OwnerSession | null>();
   const [sessionError, setSessionError] = useState('');
   const [notice, setNotice] = useState('');
@@ -80,7 +83,18 @@ export default function AdminApp() {
 
       {session === undefined && !sessionError && <p className="mt-10 text-sm text-[var(--muted)]" role="status">Checking session…</p>}
       {session === null && <AdminLogin notice={notice} onSignIn={setSession} />}
-      {session && <SettingsPanel onSessionEnded={sessionEnded} />}
+      {session && <>
+        <nav aria-label="Owner dashboard" className="mt-6 flex flex-wrap gap-2">
+          <button type="button" className={`btn-pill ${tab === 'settings' ? 'btn-solid' : ''}`}
+            aria-pressed={tab === 'settings'} onClick={() => setTab('settings')}>General</button>
+          <button type="button" className={`btn-pill ${tab === 'customize' ? 'btn-solid' : ''}`}
+            aria-pressed={tab === 'customize'} onClick={() => { setCustomizationOpened(true); setTab('customize'); }}>Customization</button>
+        </nav>
+        <div hidden={tab !== 'settings'}><SettingsPanel onSessionEnded={sessionEnded} /></div>
+        <div hidden={tab !== 'customize'}>
+          {customizationOpened && <CustomizationPanel onSessionEnded={sessionEnded} />}
+        </div>
+      </>}
     </main>
   );
 }

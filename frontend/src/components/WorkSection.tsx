@@ -1,3 +1,4 @@
+import { useCustomization } from '../lib/CustomizationContext';
 import { ArrowUpRight, RefreshCw, RotateCcw, Sparkles, WifiOff } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { getProjects } from '../lib/api';
@@ -23,6 +24,7 @@ export function WorkSection({
   onRetryBootstrap,
   onOpenProject,
 }: WorkSectionProps) {
+  const { copy, settings } = useCustomization();
   const [scope, setScope] = useState<ScopeFilter>('all');
   const [category, setCategory] = useState<string>('all');
   const [techSlug, setTechSlug] = useState<string>('all');
@@ -64,9 +66,9 @@ export function WorkSection({
     const controller = new AbortController();
     setFilterError(null);
 
-    if (bootstrapSource === 'fallback') {
+    if (bootstrapSource === 'fallback' || settings.projects) {
       setFilteredProjects(applyLocalFilter(allProjects));
-      setFilterSource('fallback');
+      setFilterSource(bootstrapSource);
       setIsFiltering(false);
       return;
     }
@@ -98,7 +100,7 @@ export function WorkSection({
 
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allProjects, bootstrapSource, category, scope, techSlug]);
+  }, [allProjects, bootstrapSource, category, scope, techSlug, settings.projects]);
 
   const resetFilters = () => {
     setScope('all');
@@ -115,16 +117,16 @@ export function WorkSection({
       <div className="w-full lg:w-[49.5%]">
         <div className="eyebrow-pill">
           <span className="h-2 w-2 rounded-full bg-[var(--mint)]" aria-hidden="true" />
-          <span>02 · Selected Work</span>
+          <span>{copy('workCapsule')}</span>
         </div>
 
         <h2 className="mt-5 text-[clamp(2.35rem,4vw,3.85rem)] font-bold leading-[1.03] text-[var(--ink)]">
-          What I’ve <em className="font-semibold text-[var(--purple)] italic">built.</em>
+          {settings.copy?.workTitle ?? <>What I’ve <em className="font-semibold text-[var(--purple)] italic">built.</em></>}
         </h2>
 
         <p className="mt-4 max-w-[52ch] text-[15.5px] leading-[1.68] text-[var(--muted)]">
-          Flagship case studies and archive builds. Every entry tracks honest engineering notes —
-          unpublished repositories and pending details stay explicitly labeled.
+          {settings.copy?.workBody ?? <>Flagship case studies and archive builds. Every entry tracks honest engineering notes —
+          unpublished repositories and pending details stay explicitly labeled.</>}
         </p>
 
         {/* Source notice when using fallback */}
@@ -288,7 +290,7 @@ export function WorkSection({
                     {project.isFeatured ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-[#f0f0ff] px-2.5 py-0.5 text-[var(--purple)]">
                         <Sparkles className="h-3 w-3" />
-                        Featured
+                        {settings.projects?.[project.slug]?.capsule ?? 'Featured'}
                       </span>
                     ) : (
                       <span className="rounded-full bg-[#f2f2f4] px-2.5 py-0.5 text-[#5d5c63]">

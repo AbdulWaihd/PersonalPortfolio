@@ -11,12 +11,12 @@ export default defineConfig(({ mode }) => {
   const headers = {
     'Content-Security-Policy': [
       "default-src 'self'", "base-uri 'none'", "object-src 'none'", "frame-ancestors 'none'",
-      "form-action 'self'", "media-src 'self' https:", `connect-src 'self' ${apiOrigin}`.trim(),
+      "form-action 'self'", "media-src 'self' https: blob:", `connect-src 'self' ${apiOrigin}`.trim(),
     ].join('; '),
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'DENY',
     'Referrer-Policy': 'no-referrer',
-    'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+    'Permissions-Policy': 'camera=(), microphone=(self), geolocation=()',
   };
 
   return {
@@ -38,6 +38,7 @@ export default defineConfig(({ mode }) => {
       port: Number(env.VITE_DEV_PORT || 5173),
       strictPort: false,
       proxy: {
+        '^/(ask|voice|voice-preview)(?:[?]|$)': { target: 'http://127.0.0.1:8788', changeOrigin: false },
         '/api': {
           target: apiProxyTarget,
           changeOrigin: true,
@@ -52,6 +53,7 @@ export default defineConfig(({ mode }) => {
       headers,
       port: 4173,
       proxy: {
+        '^/(ask|voice|voice-preview)(?:[?]|$)': { target: 'http://127.0.0.1:8788', changeOrigin: false },
         '/api': {
           target: apiProxyTarget,
           changeOrigin: true,

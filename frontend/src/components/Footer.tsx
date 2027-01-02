@@ -1,3 +1,4 @@
+import { useCustomization } from '../lib/CustomizationContext';
 import type { ChapterId } from './TopBar';
 
 interface FooterProps {
@@ -6,13 +7,14 @@ interface FooterProps {
 }
 
 export function Footer({ onNavigateChapter, onOpenResume }: FooterProps) {
+  const { copy } = useCustomization();
   return (
     <footer className="no-print border-t border-[var(--edge)] bg-white/60 py-10 backdrop-blur-sm">
       <div className="mx-auto flex w-[min(90%,1240px)] flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="text-sm font-semibold text-[var(--ink)]">Sheikh Abdul Wahid</p>
+          <p className="text-sm font-semibold text-[var(--ink)]">{copy('name')}</p>
           <p className="mt-0.5 font-mono text-[11px] text-[var(--muted)]">
-            React 19 · TypeScript · Three.js 0.180 · ASP.NET Core 10 · PostgreSQL 16
+            {copy('footerStack')}
           </p>
         </div>
 
@@ -22,28 +24,28 @@ export function Footer({ onNavigateChapter, onOpenResume }: FooterProps) {
             onClick={() => onNavigateChapter('intro')}
             className="cursor-pointer hover:text-[var(--purple)]"
           >
-            Intro
+            {copy('introLabel')}
           </button>
           <button
             type="button"
             onClick={() => onNavigateChapter('work')}
             className="cursor-pointer hover:text-[var(--purple)]"
           >
-            Work
+            {copy('workLabel')}
           </button>
           <button
             type="button"
             onClick={() => onNavigateChapter('systems')}
             className="cursor-pointer hover:text-[var(--purple)]"
           >
-            Systems
+            {copy('systemsLabel')}
           </button>
           <button
             type="button"
             onClick={() => onNavigateChapter('contact')}
             className="cursor-pointer hover:text-[var(--purple)]"
           >
-            Contact
+            {copy('contactLabel')}
           </button>
           <button
             type="button"
@@ -55,8 +57,7 @@ export function Footer({ onNavigateChapter, onOpenResume }: FooterProps) {
         </div>
       </div>
       <div className="mx-auto mt-6 w-[min(90%,1240px)] border-t border-[var(--edge)] pt-4 font-mono text-[10.5px] text-[var(--muted)]">
-        Public repository &amp; social links pending owner update · Zero fabricated stats, dates,
-        or testimonials.
+        {copy('footerNote')}
       </div>
     </footer>
   );

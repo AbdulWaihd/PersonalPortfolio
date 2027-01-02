@@ -117,6 +117,7 @@ if (app.Environment.IsDevelopment())
 // 6. Endpoint routing.
 app.MapHealthEndpoints();
 app.MapSettingsEndpoints();
+app.MapCustomizationEndpoints();
 app.MapPortfolioEndpoints();
 app.MapContactEndpoints();
 app.MapOwnerAuthEndpoints();
