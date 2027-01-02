@@ -1,3 +1,4 @@
+import { useCustomization } from '../lib/CustomizationContext';
 import { CHAPTERS, type ChapterId } from './TopBar';
 import type { DataSource } from '../lib/types';
 
@@ -16,6 +17,7 @@ export function ChapterRail({
   maintenanceMode,
   onNavigateChapter,
 }: ChapterRailProps) {
+  const { copy, settings } = useCustomization();
   const activeIdx = Math.max(
     0,
     CHAPTERS.findIndex((c) => c.id === activeChapter),
@@ -35,7 +37,7 @@ export function ChapterRail({
               key={ch.id}
               type="button"
               onClick={() => onNavigateChapter(ch.id)}
-              aria-label={`Jump to ${ch.label}`}
+              aria-label={`Jump to ${copy(`${ch.id}Label`)}`}
               aria-current={isActive ? 'location' : undefined}
               className="group flex h-8 min-w-6 cursor-pointer items-center justify-end gap-2.5 font-mono text-[11px] uppercase tracking-wider text-[var(--purple)]"
             >
@@ -73,7 +75,7 @@ export function ChapterRail({
           aria-hidden="true"
         />
         <span>
-          0{activeIdx + 1} · {current.railLabel}
+          0{activeIdx + 1} · {settings.copy?.[`${current.id}Label`] ?? current.railLabel}
         </span>
         <span className="border-l border-[var(--edge)] pl-2.5 font-medium text-[var(--ink)]">
           {scrollPercent}%

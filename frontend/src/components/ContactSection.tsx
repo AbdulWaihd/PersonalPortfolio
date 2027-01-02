@@ -1,3 +1,4 @@
+import { useCustomization } from '../lib/CustomizationContext';
 import {
   AlertCircle,
   Ban,
@@ -64,6 +65,7 @@ export function ContactSection({
   onFormDisabledByServer,
   onOpenResumeFromContact,
 }: ContactSectionProps) {
+  const { copy, settings } = useCustomization();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
@@ -188,19 +190,19 @@ export function ContactSection({
             aria-hidden="true"
           />
           <span>
-            04 · Contact {openToWork ? '· Open to Work' : ''}
+            {copy('contactCapsule')} {openToWork ? '· Open to Work' : ''}
           </span>
         </div>
 
         <h2 className="mt-5 text-[clamp(2.35rem,4vw,3.85rem)] font-bold leading-[1.03] text-[var(--ink)]">
-          Let’s build
+          {settings.copy?.contactTitle ?? <>Let’s build
           <br />
-          something <em className="font-semibold text-[var(--purple)] italic">together.</em>
+          something <em className="font-semibold text-[var(--purple)] italic">together.</em></>}
         </h2>
 
         <p className="mt-4 max-w-[50ch] text-[15.5px] leading-[1.68] text-[var(--muted)]">
-          Based in Jammu &amp; Kashmir, India. Interested in full-stack, frontend, and applied AI
-          engineering roles. Messages go directly to <code className="font-mono text-[13px]">POST /api/v1/contact</code>.
+          {settings.copy?.contactBody ?? <>Based in Jammu &amp; Kashmir, India. Interested in full-stack, frontend, and applied AI
+          engineering roles. Messages go directly to <code className="font-mono text-[13px]">POST /api/v1/contact</code>.</>}
         </p>
 
         <div className="studio-card mt-6 p-6 sm:p-7">

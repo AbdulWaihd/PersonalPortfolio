@@ -21,6 +21,7 @@ public sealed class PortfolioDbContext(DbContextOptions<PortfolioDbContext> opti
     public DbSet<Education> Education => Set<Education>();
     public DbSet<Certification> Certifications => Set<Certification>();
     public DbSet<ResumeDownload> ResumeDownloads => Set<ResumeDownload>();
+    public DbSet<SiteCustomization> SiteCustomization => Set<SiteCustomization>();
     public DbSet<SiteSettings> SiteSettings => Set<SiteSettings>();
     public DbSet<ContactInquiry> ContactInquiries => Set<ContactInquiry>();
     public DbSet<OutboxEvent> OutboxEvents => Set<OutboxEvent>();

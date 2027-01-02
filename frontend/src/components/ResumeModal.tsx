@@ -1,3 +1,4 @@
+import { useCustomization } from '../lib/CustomizationContext';
 import { Printer, X, FileCheck2 } from 'lucide-react';
 import { Modal } from './Modal';
 import { useState } from 'react';
@@ -24,6 +25,7 @@ export function ResumeModal({
   dataSource,
   onClose,
 }: ResumeModalProps) {
+  const { copy, settings } = useCustomization();
   const [downloadedOnce, setDownloadedOnce] = useState(false);
 
   if (!open) return null;
@@ -48,10 +50,10 @@ export function ResumeModal({
         <div className="flex items-start justify-between gap-4 border-b border-[var(--edge)] pb-4">
           <div>
             <p className="font-mono text-[11px] uppercase tracking-wider text-[var(--purple)]">
-              Draft Web Summary · {dataSource === 'live' ? 'Synced with API' : 'Static Fallback'}
+              {copy('resumeCapsule')} · {dataSource === 'live' ? 'Synced with API' : 'Static Fallback'}
             </p>
             <h2 id="resume-modal-title" className="mt-1 text-2xl font-bold text-[var(--ink)] sm:text-3xl">
-              Sheikh Abdul Wahid
+              {settings.copy?.resumeTitle ?? copy('name')}
             </h2>
             <p className="mt-1 text-sm text-[var(--muted)]">
               B.Tech CSE · Full-Stack &amp; Applied AI · Jammu &amp; Kashmir, India
